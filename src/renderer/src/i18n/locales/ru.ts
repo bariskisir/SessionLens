@@ -1,7 +1,3 @@
-/**
- * Russian interface strings.
- */
-
 const ru = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const ru = {
   settings: {
     title: 'Настройки',
     general: 'Общие',
+    generalDescription: 'Тема, язык, формат времени и параметры запуска.',
     display: 'Отображение',
-    tray: 'Область уведомлений',
-    tooltip: 'Подсказка',
-    icon: 'Значок',
+    tray: 'Трей и подсказка',
+    trayDescription: 'Поведение в системном трее, всплывающая подсказка и полосы значка.',
+    tooltip: 'Всплывающая подсказка',
+    icon: 'Полосы значка трея',
     providers: 'Провайдеры',
+    providersDescription: 'Выберите сервисы AI, настройте ключи и интервал обновления.',
     notifications: 'Уведомления',
+    notificationsDescription: 'Пороги предупреждений и внешние каналы доставки.',
     remoteChannels: 'Удалённые каналы',
+    system: 'Система',
+    systemDescription: 'Обновления, журналы диагностики и анонимная телеметрия.',
     updates: 'Обновления',
     telemetry: 'Телеметрия',
     logging: 'Логирование',
+    diagnostics: 'Диагностика',
+    privacy: 'Конфиденциальность',
     about: 'О приложении',
+    aboutDescription: 'Версия приложения, автор и репозиторий исходного кода.',
+    languageRegion: 'Язык и регион',
+    startupWindow: 'Запуск и окно',
+    polling: 'Синхронизация',
+    refreshNow: 'Обновить сейчас',
+    refreshStarted: 'Обновление данных запущено.',
+    testNotificationSent: 'Тестовое уведомление отправлено.',
+    thresholds: 'Пороги использования',
+    links: 'Ссылки',
     interfaceLanguage: 'Язык интерфейса',
     interfaceLanguageDescription: 'Изменить язык отображения приложения.',
     timeFormat: 'Формат времени',
@@ -46,12 +59,6 @@ const ru = {
     displaySettings: 'Настройки отображения',
     theme: 'Тема',
     themeDescription: 'Выберите тему оформления приложения.',
-    navbarPosition: 'Положение панели навигации',
-    navbarPositionDescription: 'Разместите элементы навигации слева или сверху.',
-    navbarPositions: {
-      left: 'Слева',
-      top: 'Сверху',
-    },
     zoomSettings: 'Настройки масштаба',
     pageZoom: 'Масштаб страницы',
     pageZoomDescription: 'Уменьшите или увеличьте текст и элементы интерфейса.',
@@ -68,6 +75,7 @@ const ru = {
     startMinimizedDescription:
       'Запускает приложение скрытым в области уведомлений, не показывая его окно.',
     alwaysOnTop: 'Поверх всех окон',
+    alwaysOnTopDescription: 'Удерживать окно настроек поверх остальных открытых окон.',
     checkUpdatesOnStartup: 'Проверять обновления при запуске',
     checkUpdatesOnStartupDescription:
       'При запуске приложения автоматически проверять новую версию Session Lens на GitHub.',
@@ -116,6 +124,18 @@ const ru = {
     envKeyDescription:
       'Этот ключ загружается из переменной окружения и не может быть изменён здесь.',
     envKeyPlaceholder: 'Из переменной окружения',
+    searchPlaceholder: 'Фильтр провайдеров…',
+    filterAll: 'Все',
+    filterEnabled: 'Включённые',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'Ключ API',
+    noMatches: 'Провайдеры по фильтру не найдены.',
+    clearFilter: 'Сбросить фильтр',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'Ключ API',
+    envBadge: 'ENV',
+    reorderHint: 'Перетаскивайте строки, чтобы задать порядок в трее и подсказке.',
+    reorderPausedHint: 'Очистите поиск или фильтр для изменения порядка.',
   },
   icon: {
     tooltipScale: 'Масштаб подсказки',
@@ -138,6 +158,8 @@ const ru = {
     totalWeight: 'Итого',
     shelfEmpty: 'Все полосовые провайдеры в значке',
     removeBar: 'Удалить полосу',
+    availableProviders: 'Доступные провайдеры',
+    previewTitle: 'Предпросмотр значка',
   },
   notifications: {
     enabled: 'Включить уведомления',

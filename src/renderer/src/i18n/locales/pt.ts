@@ -1,7 +1,3 @@
-/**
- * Portuguese interface strings.
- */
-
 const pt = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const pt = {
   settings: {
     title: 'Definições',
     general: 'Geral',
+    generalDescription: 'Tema, idioma, formato de hora e comportamento no arranque.',
     display: 'Aparência',
-    tray: 'Área de notificação',
-    tooltip: 'Informação de contexto',
-    icon: 'Ícone',
+    tray: 'Bandeja e dica',
+    trayDescription: 'Configure a área de notificação, a dica flutuante e as barras do ícone.',
+    tooltip: 'Dica ao passar o rato',
+    icon: 'Barras do ícone',
     providers: 'Fornecedores',
+    providersDescription: 'Escolha os serviços de IA a monitorizar, chaves e intervalo.',
     notifications: 'Notificações',
+    notificationsDescription: 'Defina limiares de alerta e canais de entrega remotos.',
     remoteChannels: 'Canais remotos',
+    system: 'Sistema',
+    systemDescription: 'Gira atualizações, registos de diagnóstico e telemetria anónima.',
     updates: 'Atualizações',
     telemetry: 'Telemetria',
     logging: 'Registo',
+    diagnostics: 'Diagnóstico',
+    privacy: 'Privacidade',
     about: 'Sobre',
+    aboutDescription: 'Versão da aplicação, autor e repositório do código fonte.',
+    languageRegion: 'Idioma e região',
+    startupWindow: 'Arranque e janela',
+    polling: 'Sincronização de uso',
+    refreshNow: 'Atualizar agora',
+    refreshStarted: 'Atualização iniciada.',
+    testNotificationSent: 'Notificação de teste enviada.',
+    thresholds: 'Limiares de utilização',
+    links: 'Ligações',
     interfaceLanguage: 'Idioma da interface',
     interfaceLanguageDescription: 'Escolha o idioma utilizado pela aplicação.',
     timeFormat: 'Formato da hora',
@@ -46,12 +59,6 @@ const pt = {
     displaySettings: 'Definições de aparência',
     theme: 'Tema',
     themeDescription: 'Escolha o tema de aparência da aplicação.',
-    navbarPosition: 'Posição da barra de navegação',
-    navbarPositionDescription: 'Coloque os controlos de navegação à esquerda ou no topo.',
-    navbarPositions: {
-      left: 'Esquerda',
-      top: 'Topo',
-    },
     zoomSettings: 'Definições de zoom',
     pageZoom: 'Zoom da página',
     pageZoomDescription: 'Reduza ou amplie o texto e os controlos da interface.',
@@ -68,6 +75,7 @@ const pt = {
     startMinimizedDescription:
       'Inicie o aplicativo oculto na área de notificação em vez de mostrar a janela.',
     alwaysOnTop: 'Sempre visível',
+    alwaysOnTopDescription: 'Manter a janela de definições acima das outras janelas.',
     checkUpdatesOnStartup: 'Procurar atualizações ao iniciar',
     checkUpdatesOnStartupDescription:
       'Procurar no GitHub uma nova versão do Session Lens ao iniciar a aplicação.',
@@ -116,6 +124,18 @@ const pt = {
     envKeyDescription:
       'Esta chave é carregada de uma variável de ambiente e não pode ser alterada aqui.',
     envKeyPlaceholder: 'Da variável de ambiente',
+    searchPlaceholder: 'Filtrar fornecedores…',
+    filterAll: 'Todos',
+    filterEnabled: 'Ativados',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'Chave de API',
+    noMatches: 'Nenhum fornecedor corresponde ao filtro.',
+    clearFilter: 'Limpar filtro',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'Chave de API',
+    envBadge: 'ENV',
+    reorderHint: 'Arraste as linhas para definir a ordem no ícone e na dica.',
+    reorderPausedHint: 'Limpe a pesquisa ou filtros para reordenar.',
   },
   icon: {
     tooltipScale: 'Escala da informação de contexto',
@@ -138,6 +158,8 @@ const pt = {
     totalWeight: 'Total',
     shelfEmpty: 'Todos os fornecedores de barras estão no ícone',
     removeBar: 'Remover barra',
+    availableProviders: 'Fornecedores disponíveis',
+    previewTitle: 'Pré-visualização do ícone',
   },
   notifications: {
     enabled: 'Ativar notificações',

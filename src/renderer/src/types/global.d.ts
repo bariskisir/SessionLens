@@ -1,8 +1,4 @@
-/**
- * Adds the typed preload bridge to the renderer Window interface.
- */
-
-import type { SessionLensApi } from '@shared/types'
+import type { SessionLensApi } from '@shared/ipc'
 
 declare global {
   interface Window {

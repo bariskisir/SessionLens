@@ -19,5 +19,6 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src/shared/**/*.ts", "src/renderer/src/**/*.ts", "src/renderer/src/**/*.tsx"]
+  "include": ["src/shared/**/*.ts", "src/renderer/src/**/*.ts", "src/renderer/src/**/*.tsx"],
+  "exclude": ["old", "out", "dist", "release", "node_modules"]
 }

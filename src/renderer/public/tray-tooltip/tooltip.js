@@ -6,33 +6,11 @@ function el(tag, className, text) {
 }
 
 function providerIcon(iconKey, title) {
-  const name = (iconKey || title || '').toLowerCase().replace(/\s+/g, '')
-  const icons = {
-    codex: 'openai',
-    openai: 'openai',
-    claude: 'claude',
-    antigravity: 'antigravity',
-    commandcode: 'commandcode',
-    copilot: 'copilot',
-    warp: 'warp',
-    synthetic: 'synthetic',
-    chutes: 'chutes',
-    zai: 'zai',
-    elevenlabs: 'elevenlabs',
-    alibaba: 'alibaba',
-    minimax: 'minimax',
-    kilo: 'kilo',
-    codebuff: 'codebuff',
-  }
-  const file = icons[name]
-  if (!file) return null
-  return iconImage(`./${file}.svg`, name)
-}
-
-function iconImage(src, label) {
+  const key = (iconKey || '').trim().toLowerCase()
+  if (!key || !/^[a-z0-9-]+$/.test(key)) return null
   const image = el('img', 'card__provider-icon')
-  image.src = src
-  image.alt = label
+  image.src = `./${key}.svg`
+  image.alt = title || key
   image.decoding = 'async'
   return image
 }
@@ -125,6 +103,7 @@ function renderCard(card) {
 }
 
 window.setTooltip = (data) => {
+  document.documentElement.dataset.theme = data.theme === 'light' ? 'light' : 'dark'
   const app = document.getElementById('app')
   app.innerHTML = ''
   app.style.zoom = ''

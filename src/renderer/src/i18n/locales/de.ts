@@ -1,7 +1,3 @@
-/**
- * German interface strings.
- */
-
 const de = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const de = {
   settings: {
     title: 'Einstellungen',
     general: 'Allgemein',
+    generalDescription: 'Design, Sprache, Zeitformat und Startverhalten.',
     display: 'Anzeige',
-    tray: 'Infobereich',
-    tooltip: 'Tooltip',
-    icon: 'Symbol',
+    tray: 'Infobereich & Tooltip',
+    trayDescription: 'Verhalten im Infobereich, Hover-Tooltip und Balken im Symbol konfigurieren.',
+    tooltip: 'Hover-Tooltip',
+    icon: 'Symbolbalken',
     providers: 'Anbieter',
+    providersDescription: 'KI-Dienste auswählen, Schlüssel verwalten und Abrufintervall festlegen.',
     notifications: 'Benachrichtigungen',
+    notificationsDescription: 'Nutzungsschwellen und externe Benachrichtigungskanäle einrichten.',
     remoteChannels: 'Remote-Kanäle',
+    system: 'System',
+    systemDescription: 'Updates, Diagnoseprotokolle und anonyme Telemetrie verwalten.',
     updates: 'Updates',
     telemetry: 'Telemetrie',
     logging: 'Protokollierung',
+    diagnostics: 'Diagnose',
+    privacy: 'Datenschutz',
     about: 'Über',
+    aboutDescription: 'Versionsinformationen, Autor und Quellcode-Repository.',
+    languageRegion: 'Sprache & Region',
+    startupWindow: 'Start & Fenster',
+    polling: 'Nutzungssynchronisierung',
+    refreshNow: 'Jetzt aktualisieren',
+    refreshStarted: 'Aktualisierung gestartet.',
+    testNotificationSent: 'Testbenachrichtigung gesendet.',
+    thresholds: 'Nutzungsschwellen',
+    links: 'Links',
     interfaceLanguage: 'Oberflächensprache',
     interfaceLanguageDescription: 'Wählen Sie die Sprache der Anwendung.',
     timeFormat: 'Zeitformat',
@@ -46,12 +59,6 @@ const de = {
     displaySettings: 'Anzeigeeinstellungen',
     theme: 'Design',
     themeDescription: 'Wählen Sie das Erscheinungsbild der Anwendung.',
-    navbarPosition: 'Position der Navigationsleiste',
-    navbarPositionDescription: 'Platzieren Sie die Navigation links oder oben.',
-    navbarPositions: {
-      left: 'Links',
-      top: 'Oben',
-    },
     zoomSettings: 'Zoomeinstellungen',
     pageZoom: 'Seitenzoom',
     pageZoomDescription: 'Verkleinern oder vergrößern Sie Text und Bedienelemente.',
@@ -68,6 +75,7 @@ const de = {
     startMinimizedDescription:
       'Startet die Anwendung im Infobereich ausgeblendet, ohne das Fenster anzuzeigen.',
     alwaysOnTop: 'Immer im Vordergrund',
+    alwaysOnTopDescription: 'Das Einstellungsfenster über anderen Fenstern halten.',
     checkUpdatesOnStartup: 'Beim Start nach Updates suchen',
     checkUpdatesOnStartupDescription:
       'Beim Start der Anwendung auf GitHub nach einer neuen Session Lens-Version suchen.',
@@ -116,6 +124,18 @@ const de = {
     envKeyDescription:
       'Dieser Schlüssel wird aus einer Umgebungsvariable geladen und kann hier nicht geändert werden.',
     envKeyPlaceholder: 'Aus Umgebungsvariable',
+    searchPlaceholder: 'Anbieter filtern…',
+    filterAll: 'Alle',
+    filterEnabled: 'Aktiviert',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'API-Schlüssel',
+    noMatches: 'Keine Anbieter entsprechen dem Filter.',
+    clearFilter: 'Filter zurücksetzen',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'API-Schlüssel',
+    envBadge: 'ENV',
+    reorderHint: 'Zeilen ziehen, um die Reihenfolge in Symbol und Tooltip festzulegen.',
+    reorderPausedHint: 'Suche oder Filter entfernen, um die Reihenfolge zu ändern.',
   },
   icon: {
     tooltipScale: 'Tooltip-Skalierung',
@@ -138,6 +158,8 @@ const de = {
     totalWeight: 'Gesamt',
     shelfEmpty: 'Alle Balken-Anbieter sind im Symbol',
     removeBar: 'Balken entfernen',
+    availableProviders: 'Verfügbare Anbieter',
+    previewTitle: 'Symbolvorschau',
   },
   notifications: {
     enabled: 'Benachrichtigungen aktivieren',

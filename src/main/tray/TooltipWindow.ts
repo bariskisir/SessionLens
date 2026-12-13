@@ -1,0 +1,287 @@
+import { join } from 'node:path'
+import type { ResolvedTheme, TooltipCard } from '@shared/types'
+import { BrowserWindow, type Rectangle, screen } from 'electron'
+import type { AppLogger } from '../logging/Logger'
+
+export type TooltipSide = 'above' | 'below'
+
+const TOOLTIP_MARGIN = 8
+const TOOLTIP_MEASURE_TIMEOUT_MS = 3_000
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value))
+
+export const withTimeout = <T>(promise: Promise<T>, timeoutMs: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`Operation timed out after ${timeoutMs} ms.`)),
+      timeoutMs,
+    )
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+
+export class TooltipWindow {
+  private window: BrowserWindow | null = null
+  private loadPromise: Promise<BrowserWindow | null> | null = null
+  private data: { cards: TooltipCard[]; scale: number; theme: ResolvedTheme }
+  private active = false
+  private renderSequence = 0
+  private disposed = false
+
+  public constructor(
+    private side: TooltipSide,
+    private readonly resolveAnchor: () => Rectangle | null,
+    private readonly logger: AppLogger,
+    theme: ResolvedTheme = 'dark',
+  ) {
+    this.data = { cards: [], scale: 100, theme }
+  }
+
+  public preload(): void {
+    if (this.disposed) return
+    void this.ensureWindow()
+  }
+
+  public hasVisibleCards(): boolean {
+    return this.data.cards.some((card) => !card.hide)
+  }
+
+  public isVisible(): boolean {
+    return Boolean(this.window && !this.window.isDestroyed() && this.window.isVisible())
+  }
+
+  public updateData(cards: TooltipCard[], scale: number): void {
+    this.data = { ...this.data, cards, scale }
+    if (!this.hasVisibleCards()) {
+      this.hide()
+      return
+    }
+    if (this.active || this.isVisible()) {
+      void this.renderAndShow()
+    }
+  }
+
+  public updateScale(scale: number): void {
+    this.data = { ...this.data, scale }
+    if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
+      void this.renderAndShow()
+    }
+  }
+
+  public updateSide(side: TooltipSide): void {
+    this.side = side
+    if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
+      void this.renderAndShow()
+    }
+  }
+
+  public updateTheme(theme: ResolvedTheme): void {
+    if (this.data.theme === theme) return
+    this.data = { ...this.data, theme }
+    if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
+      void this.renderAndShow()
+    }
+  }
+
+  public show(): void {
+    if (this.disposed || !this.hasVisibleCards()) return
+    this.active = true
+    if (this.isVisible()) {
+      this.raiseWindow()
+      return
+    }
+    void this.renderAndShow()
+  }
+
+  public hide(): void {
+    this.active = false
+    this.renderSequence += 1
+    if (this.window && !this.window.isDestroyed()) {
+      this.window.hide()
+    }
+  }
+
+  public toggle(): void {
+    if (this.isVisible()) {
+      this.hide()
+      return
+    }
+    this.show()
+  }
+
+  public dispose(): void {
+    this.disposed = true
+    this.active = false
+    this.renderSequence += 1
+    this.destroyWindow()
+  }
+
+  private raiseWindow(): void {
+    const window = this.window
+    if (!window || window.isDestroyed()) return
+    window.setAlwaysOnTop(false)
+    window.setAlwaysOnTop(true, 'pop-up-menu')
+    window.moveTop()
+  }
+
+  private async renderAndShow(): Promise<void> {
+    if (this.disposed || !this.active || !this.hasVisibleCards()) return
+    const sequence = ++this.renderSequence
+    const window = await this.ensureWindow()
+    if (!window || window.isDestroyed()) return
+    if (this.disposed || !this.active || sequence !== this.renderSequence) return
+
+    let size: { width: number; height: number }
+    try {
+      size = await this.measure(window)
+    } catch (error) {
+      this.logger.warn('TooltipWindow', 'Tray tooltip content could not be rendered.', error)
+      this.invalidateWindow(window)
+      return
+    }
+
+    if (this.window !== window || window.isDestroyed()) return
+    if (this.disposed || !this.active || sequence !== this.renderSequence) return
+
+    try {
+      this.placeAndPresent(window, size)
+    } catch (error) {
+      this.logger.warn('TooltipWindow', 'Tray tooltip popup could not be shown.', error)
+      this.invalidateWindow(window)
+    }
+  }
+
+  private ensureWindow(): Promise<BrowserWindow | null> {
+    if (this.loadPromise) return this.loadPromise
+    if (this.window && !this.window.isDestroyed()) return Promise.resolve(this.window)
+    this.window = null
+    const pending = this.loadWindow().finally(() => {
+      if (this.loadPromise === pending) this.loadPromise = null
+    })
+    this.loadPromise = pending
+    return pending
+  }
+
+  private async loadWindow(): Promise<BrowserWindow | null> {
+    const window = this.createWindow()
+    try {
+      const devUrl = process.env.VITE_DEV_SERVER_URL
+      if (devUrl) await window.loadURL(`${devUrl.replace(/\/$/, '')}/tray-tooltip/index.html`)
+      else await window.loadFile(join(__dirname, '../renderer/tray-tooltip/index.html'))
+    } catch (error) {
+      this.logger.error('TooltipWindow', 'Tray tooltip document could not be loaded.', error)
+      this.destroyWindow()
+      return null
+    }
+    if (this.disposed || this.window !== window || window.isDestroyed()) return null
+    return window
+  }
+
+  private createWindow(): BrowserWindow {
+    const previous = this.window
+    this.window = null
+    if (previous && !previous.isDestroyed()) previous.destroy()
+
+    const window = new BrowserWindow({
+      width: 280,
+      height: 120,
+      show: false,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      focusable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      hasShadow: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    })
+    window.setAlwaysOnTop(true, 'pop-up-menu')
+    window.setIgnoreMouseEvents(true)
+    window.webContents.setBackgroundThrottling(false)
+    window.webContents.on('render-process-gone', () => this.invalidateWindow(window))
+    this.window = window
+    return window
+  }
+
+  private async measure(window: BrowserWindow): Promise<{ width: number; height: number }> {
+    const payload = JSON.stringify(this.data)
+    const measured = (await withTimeout(
+      window.webContents.executeJavaScript(
+        `(()=>{try{window.setTooltip(${payload})}catch(e){return{error:String(e)}}const p=document.querySelector('.panel');if(!p)return{error:'no panel'};const r=p.getBoundingClientRect();return{width:Math.ceil(r.width),height:Math.ceil(r.height)}})()`,
+      ),
+      TOOLTIP_MEASURE_TIMEOUT_MS,
+    )) as { width?: number; height?: number; error?: string }
+    if (measured.error) throw new Error(`Tooltip render failed: ${measured.error}`)
+    return {
+      width: Math.max(1, Math.ceil(measured.width ?? 260)),
+      height: Math.max(1, Math.ceil(measured.height ?? 60)),
+    }
+  }
+
+  private placeAndPresent(window: BrowserWindow, size: { width: number; height: number }): void {
+    const anchor = this.resolveAnchor()
+    const display = anchor
+      ? screen.getDisplayNearestPoint({
+          x: anchor.x + Math.floor(anchor.width / 2),
+          y: anchor.y + Math.floor(anchor.height / 2),
+        })
+      : screen.getPrimaryDisplay()
+    const work = display.workArea
+    const width = Math.max(1, Math.min(size.width, work.width - TOOLTIP_MARGIN * 2))
+    const height = Math.max(1, Math.min(size.height, work.height - TOOLTIP_MARGIN * 2))
+    const x = anchor
+      ? clamp(
+          anchor.x + Math.floor(anchor.width / 2) - Math.floor(width / 2),
+          work.x + TOOLTIP_MARGIN,
+          work.x + work.width - width - TOOLTIP_MARGIN,
+        )
+      : work.x + work.width - width - TOOLTIP_MARGIN
+    const y = anchor
+      ? this.verticalPosition(anchor, height, work)
+      : this.side === 'below'
+        ? work.y + TOOLTIP_MARGIN
+        : work.y + work.height - height - TOOLTIP_MARGIN
+
+    const wasVisible = window.isVisible()
+    window.setBounds({ x, y, width, height })
+    if (!wasVisible) window.showInactive()
+    this.raiseWindow()
+  }
+
+  private verticalPosition(anchor: Rectangle, height: number, work: Rectangle): number {
+    const minY = work.y + TOOLTIP_MARGIN
+    const maxY = work.y + work.height - height - TOOLTIP_MARGIN
+    const above = anchor.y - height - TOOLTIP_MARGIN
+    const below = anchor.y + anchor.height + TOOLTIP_MARGIN
+    const preferred = this.side === 'above' ? above : below
+    if (preferred >= minY && preferred <= maxY) return preferred
+    const opposite = this.side === 'above' ? below : above
+    if (opposite >= minY && opposite <= maxY) return opposite
+    return clamp(preferred, minY, maxY)
+  }
+
+  private invalidateWindow(stale: BrowserWindow): void {
+    if (this.window !== stale) return
+    this.destroyWindow()
+  }
+
+  private destroyWindow(): void {
+    const window = this.window
+    this.window = null
+    this.loadPromise = null
+    if (window && !window.isDestroyed()) window.destroy()
+  }
+}

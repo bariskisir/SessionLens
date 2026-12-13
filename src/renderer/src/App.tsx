@@ -1,33 +1,24 @@
-/**
- * Composes the reusable desktop shell, settings, and update notice.
- */
-
-import { lazy, Suspense } from 'react'
-import { Button, Spin } from 'antd'
 import { Download } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useAppBootstrap } from '@renderer/hooks/useAppBootstrap'
+import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
+import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { Titlebar } from '@renderer/layout/Titlebar'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Button } from '@renderer/ui/Button'
 import logoUrl from '../../../build/icon.svg'
-import styles from './App.module.scss'
-import AppSidebar from '@renderer/components/app/AppSidebar'
-import Titlebar from '@renderer/components/app/Titlebar'
-import { useAppInit } from '@renderer/hooks/useAppInit'
-import { useDesktopActions } from '@renderer/hooks/useDesktopActions'
-import { useSettingsActions } from '@renderer/hooks/useSettingsActions'
-import { useAppSelector } from '@renderer/store'
+import styles from './App.module.css'
+import { SettingsPage } from './features/settings/SettingsPage'
 
-const SettingsPage = lazy(() => import('@renderer/pages/settings/SettingsPage'))
-
-const showUpdateNotice = (update: { state: string; pageUrl?: string }) =>
+const shouldShowUpdateNotice = (update: { state: string; pageUrl?: string }): boolean =>
   update.state === 'downloaded' || (update.state === 'available' && update.pageUrl !== undefined)
 
-/** Renders application settings after main-process bootstrap completes. */
-const App = (): React.JSX.Element => {
-  useAppInit()
-  const initialized = useAppSelector((state) => state.app.initialized)
-  const navbarPosition = useAppSelector((state) => state.app.settings.navbarPosition)
-  const update = useAppSelector((state) => state.app.update)
-  const desktopActions = useDesktopActions()
-  const settingsActions = useSettingsActions()
+export const App = (): React.JSX.Element => {
+  useAppBootstrap()
+  const initialized = useAppSelector((state) => state.initialized)
+  const update = useAppSelector((state) => state.update)
+  const desktop = useDesktopCommands()
+  const settings = useSettingsCommands()
   const { t } = useTranslation()
 
   if (!initialized) {
@@ -41,18 +32,13 @@ const App = (): React.JSX.Element => {
 
   return (
     <div className={styles.shell}>
-      <Titlebar onSettingsChange={settingsActions.saveSettings} />
+      <Titlebar onSettingsChange={settings.saveSettings} />
       <div className={styles.body}>
-        {navbarPosition === 'left' && (
-          <AppSidebar onSettingsChange={settingsActions.saveSettings} />
-        )}
         <div className={styles.workspace}>
-          <Suspense fallback={<Spin className={styles.pageSpinner ?? ''} size="small" />}>
-            <SettingsPage />
-          </Suspense>
+          <SettingsPage />
         </div>
       </div>
-      {showUpdateNotice(update) && (
+      {shouldShowUpdateNotice(update) && (
         <div className={styles.updateNotice}>
           <Download size={15} />
           <span>
@@ -61,12 +47,12 @@ const App = (): React.JSX.Element => {
               : t('settings.updateAvailable', { version: update.version })}
           </span>
           <Button
-            size="small"
-            type="primary"
+            size="sm"
+            variant="primary"
             onClick={() =>
               update.state === 'downloaded'
-                ? void desktopActions.installUpdate()
-                : update.pageUrl && void desktopActions.openExternal(update.pageUrl)
+                ? void desktop.installUpdate()
+                : update.pageUrl && void desktop.openExternal(update.pageUrl)
             }
           >
             {update.state === 'downloaded'
@@ -78,5 +64,3 @@ const App = (): React.JSX.Element => {
     </div>
   )
 }
-
-export default App

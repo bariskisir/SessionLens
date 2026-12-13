@@ -1,8 +1,7 @@
-node_modules
-out
-release
-coverage
+node_modules/
+out/
+dist/
+release/
+coverage/
+old/
 package-lock.json
-AGENTS.md
-CLAUDE.md
-README.md

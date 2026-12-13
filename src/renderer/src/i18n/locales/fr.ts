@@ -1,7 +1,3 @@
-﻿/**
- * French interface strings.
- */
-
 const fr = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const fr = {
   settings: {
     title: 'Paramètres',
     general: 'Général',
+    generalDescription: 'Thème, langue, format horaire et comportement au démarrage.',
     display: 'Affichage',
-    tray: 'Zone de notification',
-    tooltip: 'Infobulle',
-    icon: 'Icône',
+    tray: 'Zone et infobulle',
+    trayDescription: 'Comportement de la zone de notification, infobulle et barres de l’icône.',
+    tooltip: 'Infobulle au survol',
+    icon: 'Barres de l’icône',
     providers: 'Fournisseurs',
+    providersDescription: 'Choisissez les services IA à suivre, gérez les clés et la fréquence.',
     notifications: 'Notifications',
+    notificationsDescription: 'Configurez les seuils d’alerte et les canaux de diffusion.',
     remoteChannels: 'Canaux à distance',
+    system: 'Système',
+    systemDescription: 'Gérez les mises à jour, les journaux de diagnostic et la télémétrie.',
     updates: 'Mises à jour',
     telemetry: 'Télémétrie',
     logging: 'Journalisation',
+    diagnostics: 'Diagnostic',
+    privacy: 'Confidentialité',
     about: 'À propos',
+    aboutDescription: 'Version, auteur et dépôt du code source.',
+    languageRegion: 'Langue et région',
+    startupWindow: 'Démarrage et fenêtre',
+    polling: 'Synchronisation',
+    refreshNow: 'Actualiser',
+    refreshStarted: 'Actualisation démarrée.',
+    testNotificationSent: 'Notification de test envoyée.',
+    thresholds: 'Seuils d’utilisation',
+    links: 'Liens',
     interfaceLanguage: "Langue de l'interface",
     interfaceLanguageDescription: "Choisissez la langue de l'application.",
     timeFormat: "Format de l'heure",
@@ -46,12 +59,6 @@ const fr = {
     displaySettings: "Paramètres d'affichage",
     theme: 'Thème',
     themeDescription: "Choisissez le thème d'affichage de l'application.",
-    navbarPosition: 'Position de la barre de navigation',
-    navbarPositionDescription: 'Placez les commandes de navigation à gauche ou en haut.',
-    navbarPositions: {
-      left: 'Gauche',
-      top: 'Haut',
-    },
     zoomSettings: 'Paramètres de zoom',
     pageZoom: 'Zoom de la page',
     pageZoomDescription: "Réduisez ou agrandissez le texte et les commandes de l'interface.",
@@ -68,6 +75,7 @@ const fr = {
     startMinimizedDescription:
       "Démarrez l'application cachée dans la zone de notification au lieu d'afficher sa fenêtre.",
     alwaysOnTop: 'Toujours au premier plan',
+    alwaysOnTopDescription: 'Maintenir la fenêtre des paramètres au-dessus des autres fenêtres.',
     checkUpdatesOnStartup: 'Rechercher les mises à jour au démarrage',
     checkUpdatesOnStartupDescription:
       'Rechercher sur GitHub une nouvelle version de Session Lens au démarrage de l’application.',
@@ -116,6 +124,18 @@ const fr = {
     envKeyDescription:
       'Cette clé est chargée depuis une variable d’environnement et ne peut pas être modifiée ici.',
     envKeyPlaceholder: 'Depuis l’environnement',
+    searchPlaceholder: 'Filtrer les fournisseurs…',
+    filterAll: 'Tous',
+    filterEnabled: 'Activés',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'Clé API',
+    noMatches: 'Aucun fournisseur ne correspond au filtre.',
+    clearFilter: 'Effacer le filtre',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'Clé API',
+    envBadge: 'ENV',
+    reorderHint: 'Faites glisser les lignes pour définir l’ordre dans l’icône et l’infobulle.',
+    reorderPausedHint: 'Effacez la recherche ou les filtres pour réordonner.',
   },
   icon: {
     tooltipScale: 'Échelle de l’infobulle',
@@ -138,6 +158,8 @@ const fr = {
     totalWeight: 'Total',
     shelfEmpty: 'Tous les fournisseurs de barres sont dans l’icône',
     removeBar: 'Supprimer la barre',
+    availableProviders: 'Fournisseurs disponibles',
+    previewTitle: 'Aperçu de l’icône',
   },
   notifications: {
     enabled: 'Activer les notifications',

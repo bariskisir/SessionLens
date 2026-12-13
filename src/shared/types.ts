@@ -1,79 +1,40 @@
-/**
- * @file types.ts
- * @description Serialisable domain models, cross-process contracts, and type aliases.
- *
- * Constants, default values, and provider descriptors live in `src/shared/config/`.
- */
-
-// Re-export constants for backward compatibility — consumers should migrate to
-// importing from `@shared/config/*` directly.
-export {
-  APP_LOCALES,
-  THEME_MODES,
-  NAVBAR_POSITIONS,
-  PAGE_ZOOM_LIMITS,
-  TIME_FORMATS,
-  LOG_LEVELS,
-  ICON_LAYOUT_MODES,
-  TOOLTIP_POSITIONS,
-  PROVIDER_TYPES,
-  REFRESH_MAX_MINUTES,
-  VISUAL_SCALE_LIMITS,
-} from './config/constants'
-
-export { DEFAULT_NOTIFICATION, DEFAULT_SETTINGS } from './config/defaults'
-
-export { PROVIDER_DESCRIPTORS } from './config/providers'
-
-// ---------------------------------------------------------------------------
-// Type aliases (derived from const arrays)
-// ---------------------------------------------------------------------------
-
 import type {
-  APP_LOCALES as _APP_LOCALES,
-  THEME_MODES as _THEME_MODES,
-  NAVBAR_POSITIONS as _NAVBAR_POSITIONS,
-  TIME_FORMATS as _TIME_FORMATS,
-  LOG_LEVELS as _LOG_LEVELS,
-  ICON_LAYOUT_MODES as _ICON_LAYOUT_MODES,
-  TOOLTIP_POSITIONS as _TOOLTIP_POSITIONS,
-  PROVIDER_TYPES as _PROVIDER_TYPES,
-} from './config/constants'
+  APP_LOCALES,
+  ICON_LAYOUT_MODES,
+  LOG_LEVELS,
+  PROVIDER_AUTH_KINDS,
+  THEME_MODES,
+  TIME_FORMATS,
+  TOOLTIP_POSITIONS,
+} from './constants'
 
-export type AppLocale = (typeof _APP_LOCALES)[number]
-export type ThemeMode = (typeof _THEME_MODES)[number]
-export type NavbarPosition = (typeof _NAVBAR_POSITIONS)[number]
-export type TimeFormat = (typeof _TIME_FORMATS)[number]
-export type LogLevel = (typeof _LOG_LEVELS)[number]
-export type IconLayoutMode = (typeof _ICON_LAYOUT_MODES)[number]
-export type TooltipPosition = (typeof _TOOLTIP_POSITIONS)[number]
-export type ProviderType = (typeof _PROVIDER_TYPES)[number]
+export type AppLocale = (typeof APP_LOCALES)[number]
+export type ThemeMode = (typeof THEME_MODES)[number]
+export type ResolvedTheme = Exclude<ThemeMode, 'system'>
+export type TimeFormat = (typeof TIME_FORMATS)[number]
+export type LogLevel = (typeof LOG_LEVELS)[number]
+export type IconLayoutMode = (typeof ICON_LAYOUT_MODES)[number]
+export type TooltipPosition = (typeof TOOLTIP_POSITIONS)[number]
+export type ProviderAuthKind = (typeof PROVIDER_AUTH_KINDS)[number]
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
+export type NotificationLevel = 'reset' | 'high' | 'critical'
 
-// ---------------------------------------------------------------------------
-// Settings
-// ---------------------------------------------------------------------------
-
-/** Interval between automatic usage refreshes in minutes. */
 export interface RefreshSettings {
   minute: number
 }
 
-/** Telegram bot delivery channel for threshold notifications. */
 export interface TelegramSettings {
   token: string | null
   chatId: string
   enabled: boolean
 }
 
-/** Discord webhook delivery channel for threshold notifications. */
 export interface DiscordSettings {
   webhookUrl: string | null
   username: string
   enabled: boolean
 }
 
-/** Threshold notification preferences shared across channels. */
 export interface NotificationSettings {
   high: number
   critical: number
@@ -82,23 +43,20 @@ export interface NotificationSettings {
   enabled: boolean
 }
 
-/** Defines how provider bars fill the tray icon. */
 export interface TrayIconLayoutSettings {
   mode: IconLayoutMode
   bars: Record<string, number>
 }
 
-/** Tray icon and tooltip presentation preferences. */
 export interface VisualSettings {
   scale: number
   position: TooltipPosition
   iconLayout: TrayIconLayoutSettings
 }
 
-/** A single persisted provider entry reconciled against the registered catalog. */
 export interface ProviderSettings {
   name: string
-  type: ProviderType
+  type: ProviderAuthKind
   credential: string | null
   apiKey: string | null
   enabled: boolean
@@ -107,25 +65,26 @@ export interface ProviderSettings {
   startWindowAfterReset: boolean | null
 }
 
-/** Static identity and presentation metadata for a supported provider. */
+export interface ProviderCapabilities {
+  barProvider: boolean
+  warmWindow: boolean
+}
+
 export interface ProviderDescriptor {
   id: string
   name: string
   displayOrder: number
-  authenticationKind: ProviderType
-  credentialName: string | null
   settingsOrder: number
+  authKind: ProviderAuthKind
+  credentialEnvVar: string | null
   iconKey: string | null
-  startWindowAfterReset: boolean
-  /** True when the provider reports usage windows that can fill tray bars. */
-  barProvider: boolean
+  capabilities: ProviderCapabilities
 }
 
 export interface AppSettings {
   settingsRevision: 4
   uiLanguage: AppLocale
   theme: ThemeMode
-  navbarPosition: NavbarPosition
   pageZoom: number
   timeFormat: TimeFormat
   startOnStartup: boolean
@@ -147,33 +106,39 @@ export type AppSettingsPatch = {
   [Key in keyof Omit<AppSettings, 'settingsRevision'>]?: AppSettings[Key] | undefined
 }
 
-// ---------------------------------------------------------------------------
-// Usage data pipeline
-// ---------------------------------------------------------------------------
+export interface WarmupTarget {
+  key: string
+  bucketId?: string | null
+  groupName?: string | null
+  modelIds?: string[]
+  resetAt?: string | null
+  remainingFraction?: number | null
+}
 
-/** Severity of a threshold notification. */
-export type NotificationLevel = 'reset' | 'high' | 'critical'
-
-/** A single rolling usage window reported by a metric provider. */
 export interface UsageWindow {
+  providerId: string
   providerName: string
   label: string
   usedPercent: number
   resetText?: string | null
   subLabel?: string | null
   resetAt?: string | null
+  bucketId?: string | null
+  warmupTarget?: WarmupTarget | null
 }
 
-/** A metric provider's result: usage windows plus an optional plan/tier label. */
 export interface MetricResult {
+  kind: 'metric'
+  providerId: string
   providerName: string
   plan?: string | null
   windows: UsageWindow[]
   notice?: string | null
 }
 
-/** A balance provider's result: pre-formatted balance plus raw amounts. */
 export interface BalanceResult {
+  kind: 'balance'
+  providerId: string
   providerName: string
   balanceText: string
   usdAmount?: number | null
@@ -182,13 +147,11 @@ export interface BalanceResult {
 
 export type ProviderResult = MetricResult | BalanceResult
 
-/** Aggregated results of one refresh across all configured providers. */
 export interface UsageSnapshot {
   results: ProviderResult[]
   windows: UsageWindow[]
 }
 
-/** One metric row inside a tooltip card. */
 export interface TooltipMetric {
   label: string
   percent: number
@@ -196,7 +159,6 @@ export interface TooltipMetric {
   sub?: string | null
 }
 
-/** One provider card pushed to the tooltip window. */
 export interface TooltipCard {
   title: string
   plan?: string | null
@@ -207,29 +169,16 @@ export interface TooltipCard {
   notice?: string | null
 }
 
-/** Payload pushed to the renderer whenever a refresh completes. */
 export interface UsageSnapshotEvent {
   cards: TooltipCard[]
   scale: number
   updatedAt: string
 }
 
-// ---------------------------------------------------------------------------
-// IPC payloads
-// ---------------------------------------------------------------------------
-
-/** Settings metadata resolved in the main process for the settings page. */
-export interface SettingsStatePayload {
-  settings: AppSettings
-  environmentApiKeys: Record<string, string>
-  version: string
-}
-
 export interface BootstrapPayload {
   settings: AppSettings
   platform: DesktopPlatform
   version: string
-  /** Environment variables available as provider credentials. */
   environmentApiKeys: Record<string, string>
 }
 
@@ -247,53 +196,4 @@ export interface UpdateStateEvent {
   releaseNotes?: string
   message?: string
   pageUrl?: string
-}
-
-// ---------------------------------------------------------------------------
-// Renderer API contract (mirrored in preload)
-// ---------------------------------------------------------------------------
-
-export interface SessionLensApi {
-  /** Loads persisted settings and application metadata. */
-  bootstrap(): Promise<BootstrapPayload>
-  /** Atomically merges and persists validated application settings fields. */
-  saveSettings(patch: AppSettingsPatch): Promise<AppSettings>
-  /** Changes the native always-on-top state. */
-  setAlwaysOnTop(enabled: boolean): Promise<void>
-  /** Minimises the main application window. */
-  minimizeWindow(): Promise<void>
-  /** Toggles maximised state and returns the resulting state. */
-  toggleMaximizeWindow(): Promise<boolean>
-  /** Closes the main application window. */
-  closeWindow(): Promise<void>
-  /** Reports whether the main application window is maximised. */
-  isWindowMaximized(): Promise<boolean>
-  /** Synchronises native window chrome with the resolved renderer theme. */
-  setTheme(theme: Exclude<ThemeMode, 'system'>): Promise<void>
-  /** Opens an allow-listed URL in the system browser. */
-  openExternal(url: string): Promise<void>
-  /** Opens the application log directory in the operating-system file manager. */
-  openLogsDirectory(): Promise<void>
-  /** Persists one validated renderer diagnostic through the main logger. */
-  writeLog(entry: RendererLogEntry): void
-  /** Checks GitHub Releases for an application update. */
-  checkForUpdates(): Promise<void>
-  /** Restarts and installs a downloaded update. */
-  installUpdate(): Promise<void>
-  /** Subscribes to updater lifecycle events. */
-  onUpdateState(listener: (event: UpdateStateEvent) => void): () => void
-  /** Subscribes to native maximise and restore state changes. */
-  onWindowMaximizedChange(listener: (maximized: boolean) => void): () => void
-  /** Subscribes to settings navigation requested from native desktop UI. */
-  onSettingsOpenRequested(listener: () => void): () => void
-  /** Resolves settings plus main-process metadata for the usage settings page. */
-  getSettingsState(): Promise<SettingsStatePayload>
-  /** Requests an immediate usage refresh through the running refresh loop. */
-  requestUsageRefresh(): Promise<void>
-  /** Sends a test threshold notification through every enabled channel. */
-  sendTestNotification(): Promise<void>
-  /** Returns the latest tooltip card snapshot produced by a refresh. */
-  getUsageSnapshot(): Promise<UsageSnapshotEvent | null>
-  /** Subscribes to usage snapshot updates produced by each completed refresh. */
-  onUsageSnapshot(listener: (event: UsageSnapshotEvent) => void): () => void
 }

@@ -1,7 +1,3 @@
-/**
- * Turkish interface strings.
- */
-
 const tr = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,36 @@ const tr = {
   settings: {
     title: 'Ayarlar',
     general: 'Genel',
+    generalDescription: 'Tema, dil, saat biçimi ve başlangıç davranışları.',
     display: 'Görünüm',
-    tray: 'Sistem Tepsisi',
-    tooltip: 'İpucu',
-    icon: 'Simge',
+    tray: 'Tepsi ve İpucu',
+    trayDescription: 'Sistem tepsisi davranışı, açılır ipucu görünümü ve simge çubukları.',
+    tooltip: 'Açılır ipucu',
+    icon: 'Tepsi simgesi çubukları',
     providers: 'Sağlayıcılar',
+    providersDescription:
+      'Takip edilecek AI servislerini seçin, anahtarları ve yenileme sıklığını yönetin.',
     notifications: 'Bildirimler',
+    notificationsDescription:
+      'Kullanım uyarı eşiklerini ve uzak bildirim kanallarını yapılandırın.',
     remoteChannels: 'Uzak kanallar',
+    system: 'Sistem',
+    systemDescription: 'Güncellemeler, tanılama günlükleri ve anonim telemetri ayarları.',
     updates: 'Güncellemeler',
     telemetry: 'Telemetri',
     logging: 'Günlükleme',
+    diagnostics: 'Tanılama',
+    privacy: 'Gizlilik',
     about: 'Hakkında',
+    aboutDescription: 'Sürüm bilgisi, geliştirici ve kaynak kod deposu.',
+    languageRegion: 'Dil ve Bölge',
+    startupWindow: 'Başlangıç ve Pencere',
+    polling: 'Kullanım senkronizasyonu',
+    refreshNow: 'Şimdi yenile',
+    refreshStarted: 'Kullanım yenilemesi başlatıldı.',
+    testNotificationSent: 'Test bildirimi gönderildi.',
+    thresholds: 'Kullanım eşikleri',
+    links: 'Bağlantılar',
     interfaceLanguage: 'Arayüz dili',
     interfaceLanguageDescription: 'Uygulamada kullanılan dili seçin.',
     timeFormat: 'Saat biçimi',
@@ -46,12 +61,6 @@ const tr = {
     displaySettings: 'Görünüm',
     theme: 'Tema',
     themeDescription: 'Uygulamanın renk temasını seçin.',
-    navbarPosition: 'Gezinme konumu',
-    navbarPositionDescription: 'Genel gezinmeyi sola veya üste yerleştirin.',
-    navbarPositions: {
-      left: 'Sol',
-      top: 'Üst',
-    },
     zoomSettings: 'Yakınlaştırma',
     pageZoom: 'Sayfa yakınlaştırma',
     pageZoomDescription: 'Uygulama arayüzünün boyutunu ayarlayın.',
@@ -67,6 +76,7 @@ const tr = {
     startMinimizedDescription:
       'Uygulamayı pencereyi göstermek yerine sistem tepsisinde gizli olarak başlatın.',
     alwaysOnTop: 'Her zaman üstte',
+    alwaysOnTopDescription: 'Ayarlar penceresini diğer açık pencerelerin üzerinde tut.',
     checkUpdatesOnStartup: 'Başlangıçta güncellemeleri denetle',
     checkUpdatesOnStartupDescription:
       'Uygulama açıldığında GitHub üzerinde yeni Session Lens sürümünü denetle.',
@@ -114,6 +124,18 @@ const tr = {
     apiKey: 'API anahtarı',
     envKeyDescription: 'Bu anahtar bir ortam değişkeninden yüklenir ve burada değiştirilemez.',
     envKeyPlaceholder: 'Ortam değişkeninden',
+    searchPlaceholder: 'Sağlayıcı ara...',
+    filterAll: 'Tümü',
+    filterEnabled: 'Etkin',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'API anahtarı',
+    noMatches: 'Filtrenizle eşleşen sağlayıcı yok.',
+    clearFilter: 'Filtreyi temizle',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'API anahtarı',
+    envBadge: 'ENV',
+    reorderHint: 'Tepsi simgesi ve ipucundaki sırayı belirlemek için satırları sürükleyin.',
+    reorderPausedHint: 'Sıralama yapmak için aramayı veya filtreyi temizleyin.',
   },
   icon: {
     tooltipScale: 'İpucu boyutu',
@@ -136,6 +158,8 @@ const tr = {
     totalWeight: 'Toplam',
     shelfEmpty: 'Tüm çubuk sağlayıcıları simgede',
     removeBar: 'Çubuğu kaldır',
+    availableProviders: 'Kullanılabilir sağlayıcılar',
+    previewTitle: 'Tepsi simgesi önizlemesi',
   },
   notifications: {
     enabled: 'Bildirimleri etkinleştir',

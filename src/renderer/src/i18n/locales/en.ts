@@ -1,7 +1,3 @@
-/**
- * English interface strings.
- */
-
 const en = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const en = {
   settings: {
     title: 'Settings',
     general: 'General',
+    generalDescription: 'Theme, language, time format, and startup behavior.',
     display: 'Display',
-    tray: 'Tray',
-    tooltip: 'Tooltip',
-    icon: 'Icon',
+    tray: 'Tray & Tooltip',
+    trayDescription: 'Configure system tray behavior, hover tooltip, and icon bars.',
+    tooltip: 'Hover tooltip',
+    icon: 'Tray icon bars',
     providers: 'Providers',
+    providersDescription: 'Choose AI services to track, manage keys, and set polling cadence.',
     notifications: 'Notifications',
+    notificationsDescription: 'Set usage alert thresholds and remote delivery channels.',
     remoteChannels: 'Remote channels',
+    system: 'System',
+    systemDescription: 'Manage updates, diagnostic logs, and anonymous telemetry.',
     updates: 'Updates',
     telemetry: 'Telemetry',
     logging: 'Logging',
+    diagnostics: 'Diagnostics',
+    privacy: 'Privacy',
     about: 'About',
+    aboutDescription: 'Version information, author, and source repository.',
+    languageRegion: 'Language & Region',
+    startupWindow: 'Startup & Window',
+    polling: 'Usage sync',
+    refreshNow: 'Refresh now',
+    refreshStarted: 'Usage refresh started.',
+    testNotificationSent: 'Test notification sent.',
+    thresholds: 'Usage thresholds',
+    links: 'Links',
     interfaceLanguage: 'Interface language',
     interfaceLanguageDescription: 'Choose the language used by the application.',
     timeFormat: 'Time format',
@@ -47,12 +60,6 @@ const en = {
     displaySettings: 'Appearance',
     theme: 'Theme',
     themeDescription: 'Choose the application color theme.',
-    navbarPosition: 'Navigation position',
-    navbarPositionDescription: 'Place global navigation on the left or top.',
-    navbarPositions: {
-      left: 'Left',
-      top: 'Top',
-    },
     zoomSettings: 'Zoom',
     pageZoom: 'Page zoom',
     pageZoomDescription: 'Adjust the size of the application interface.',
@@ -68,6 +75,7 @@ const en = {
     startMinimizedDescription:
       'Start the application hidden in the system tray instead of showing its window.',
     alwaysOnTop: 'Always on top',
+    alwaysOnTopDescription: 'Keep the Settings window above other open windows.',
     checkUpdatesOnStartup: 'Check for updates on startup',
     checkUpdatesOnStartupDescription:
       'Check GitHub for a new Session Lens version when the application starts.',
@@ -116,6 +124,18 @@ const en = {
     envKeyDescription:
       'This key is loaded from the environment variable and cannot be changed here.',
     envKeyPlaceholder: 'From environment',
+    searchPlaceholder: 'Filter providers...',
+    filterAll: 'All',
+    filterEnabled: 'Enabled',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'API key',
+    noMatches: 'No providers match your filter.',
+    clearFilter: 'Clear filter',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'API key',
+    envBadge: 'ENV',
+    reorderHint: 'Drag rows to set the order shown in the tray icon and tooltip.',
+    reorderPausedHint: 'Clear search or filters to reorder providers.',
   },
   icon: {
     tooltipScale: 'Tooltip scale',
@@ -129,7 +149,7 @@ const en = {
       below: 'Below',
     },
     layoutMode: 'Icon layout',
-    layoutModeDescription: 'Choose how session lens fill the tray icon.',
+    layoutModeDescription: 'Choose how usage bars fill the tray icon.',
     layoutModes: {
       auto: 'Auto',
       manual: 'Manual',
@@ -138,6 +158,8 @@ const en = {
     totalWeight: 'Total',
     shelfEmpty: 'All bar providers are in the icon',
     removeBar: 'Remove bar',
+    availableProviders: 'Available providers',
+    previewTitle: 'Tray icon preview',
   },
   notifications: {
     enabled: 'Enable notifications',

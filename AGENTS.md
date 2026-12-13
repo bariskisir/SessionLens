@@ -1,47 +1,40 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Architecture Overview
 
-Session Lens is an Electron desktop application. `src/main/` owns native windows, IPC,
-providers, persistence, and tray services; `src/preload/index.ts` exposes the secure renderer
-bridge. The React UI lives in `src/renderer/src/`, with co-located `*.module.scss` styles;
-`src/renderer/public/tray-tooltip/` is a deliberately dependency-free popup. Put shared,
-serializable contracts and configuration in `src/shared/`. Tests mirror production units in
-`tests/`. Installer assets are in `build/`; screenshots are in `images/`.
+Session Lens is an Electron + React + TypeScript desktop application organized into independent, capability-driven modules:
 
-## Build, Test, and Development Commands
+- `src/shared/` holds pure serializable contracts (`types.ts`, `constants.ts`, `defaults.ts`, `ipc.ts`, `appInfo.ts`) and the single-source provider catalog (`providers.ts`).
+- `src/main/` owns desktop lifecycle (`app/`), shared HTTP via Electron `net.fetch` (`net/`), validated settings persistence (`settings/`), logging (`logging/`), window state and security (`window/`), system tray icon and live-updating hover tooltip (`tray/`), threshold/reset notifications (`notifications/`), capability-driven multi-bucket warm-up (`warmup/`), usage aggregation and scheduling (`usage/`), GitHub Releases updater (`updates/`), startup telemetry (`telemetry/`), IPC boundary (`ipc/`), and self-contained providers (`providers/core/`, `providers/oauth/`, `providers/apiKey/`, `providers/registry.ts`).
+- `src/preload/index.ts` exposes the sandboxed `window.app` bridge matching `SessionLensApi`.
+- `src/renderer/src/` contains the React UI using `useSyncExternalStore` (`state/`), compile-time typed i18n across 10 locales (`i18n/`), lightweight desktop UI primitives (`ui/`), window chrome (`layout/`), and settings views (`features/settings/`).
+- `src/renderer/public/tray-tooltip/` is a dependency-free HTML/CSS/JS popup rendered inside the hover tooltip window.
+- `tests/` mirrors main, shared, provider, tray, warm-up, and renderer units using Vitest.
 
-Use Node 24 or later and install dependencies with `npm ci` (or `npm install` for local work).
+## Commands
 
-- `npm run dev` starts Vite and Electron for development.
-- `npm run build` typechecks and creates the production bundles in `out/`.
-- `npm run typecheck`, `npm run lint`, and `npm run format:check` validate types, Biome rules,
-  and Prettier formatting.
-- `npm test` runs Vitest once; `npm run test:watch` keeps it running.
+Use Node 24 or later.
 
-Avoid `package`, platform-specific packaging, and `release` unless creating artifacts is part of
-the task.
+- `npm run dev` starts Vite and Electron in development mode.
+- `npm run build` runs TypeScript checks and builds `out/`.
+- `npm run typecheck` checks both `tsconfig.node.json` and `tsconfig.web.json`.
+- `npm run lint` runs Biome across `src`, `tests`, and Vite/Vitest configs.
+- `npm run format` / `npm run format:check` runs Prettier.
+- `npm test` runs Vitest once; `npm run test:watch` runs in watch mode.
 
-## Coding Style & Naming Conventions
+Avoid `package*` and `release` scripts unless building installer artifacts is explicitly requested.
 
-Use TypeScript with two-space indentation, LF endings, no semicolons, single quotes, and trailing
-commas; Prettier enforces these settings. Use `PascalCase` for React components and classes,
-`camelCase` for functions and variables, and descriptive service filenames such as
-`UsageRefreshService.ts`. Prefer `@main`, `@shared`, and `@renderer` aliases where supported.
-Do not use `any`: validate IPC, file, and network input as `unknown`. Keep renderer code free of
-direct Node/Electron access, and add user-facing strings to every locale.
+## Coding Conventions
 
-## Testing Guidelines
+- Two-space indentation, LF line endings, no semicolons, single quotes, trailing commas, 100-character print width.
+- Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Never use `any`; validate external, disk, and IPC inputs as `unknown` (using Zod or explicit type guards).
+- Keep code self-documenting through clear naming and small functions; do not add unnecessary file headers, method JSDoc blocks, or narration comments.
+- Keep renderer code completely free of direct Node or Electron imports.
+- Register every provider once in `src/shared/providers.ts` and `src/main/providers/registry.ts`. Drive UI and service behavior from provider capabilities rather than hardcoding provider IDs.
+- Add user-facing strings to every locale under `src/renderer/src/i18n/locales/`.
 
-Vitest uses the Node environment. Add or update `tests/<Unit>.test.ts` with behavior-focused
-names, especially for schemas, IPC, provider failure isolation, and services. Run the focused test
-while iterating, then run `npm run typecheck && npm test`. Changes to settings or IPC should update
-their schemas/contracts and corresponding tests together.
+## Testing & Verification
 
-## Commit & Pull Request Guidelines
-
-Follow the history’s concise, imperative convention: `fix(tray): avoid native tooltip` or
-`feat: add provider setting`; use `chore:` for maintenance. Keep commits narrowly scoped. PRs
-should explain the user-visible change, list validation commands run, link relevant issues, and
-include screenshots for renderer or tray UI changes. Never commit credentials, tokens, or local
-settings data.
+- Add or update `tests/<Unit>.test.ts` whenever behavior changes, especially for multi-bucket warm-up, live tooltip updates, settings migration, IPC contracts, provider parsing, and threshold tracking.
+- Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run format:check` before completing changes.
+- Never commit credentials, tokens, local settings files, or the ignored `old/` archive directory.

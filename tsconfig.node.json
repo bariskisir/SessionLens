@@ -22,15 +22,13 @@
   "include": [
     "vite.config.mts",
     "vitest.config.mts",
-    "eslint.config.mjs",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
-    "src/renderer/src/i18n/index.ts",
-    "src/renderer/src/i18n/locales/*.ts",
-    "src/renderer/src/store/appSlice.ts",
-    "src/renderer/src/services/SettingsPersistenceQueue.ts",
-    "src/renderer/src/utils/formatters.ts",
     "src/shared/**/*.ts",
+    "src/renderer/src/i18n/**/*.ts",
+    "src/renderer/src/state/**/*.ts",
+    "src/renderer/src/utils/**/*.ts",
     "tests/**/*.ts"
-  ]
+  ],
+  "exclude": ["old", "out", "dist", "release", "node_modules"]
 }

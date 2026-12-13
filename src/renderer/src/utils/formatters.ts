@@ -1,10 +1,5 @@
-/**
- * Provides consistent formatting helpers for application metadata.
- */
-
 import type { TimeFormat } from '@shared/types'
 
-/** Formats a stored ISO date with the preferred 12- or 24-hour clock. */
 export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   const date = new Date(isoDate)
   const day = date.getDate().toString().padStart(2, '0')

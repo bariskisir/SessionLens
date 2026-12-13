@@ -1,7 +1,3 @@
-/**
- * Spanish interface strings.
- */
-
 const es = {
   app: {
     name: 'Session Lens',
@@ -22,17 +18,34 @@ const es = {
   settings: {
     title: 'Ajustes',
     general: 'General',
+    generalDescription: 'Tema, idioma, formato de hora y comportamiento al iniciar.',
     display: 'Apariencia',
-    tray: 'Área de notificación',
-    tooltip: 'Información',
-    icon: 'Icono',
+    tray: 'Bandeja y aviso',
+    trayDescription: 'Configura la bandeja del sistema, la información flotante y las barras.',
+    tooltip: 'Información flotante',
+    icon: 'Barras del icono',
     providers: 'Proveedores',
+    providersDescription: 'Elige los servicios de IA a seguir, gestiona claves e intervalo.',
     notifications: 'Notificaciones',
+    notificationsDescription: 'Configura umbrales de alerta y canales de envío remotos.',
     remoteChannels: 'Canales remotos',
+    system: 'Sistema',
+    systemDescription: 'Gestiona actualizaciones, registros de diagnóstico y telemetría.',
     updates: 'Actualizaciones',
     telemetry: 'Telemetría',
     logging: 'Registro',
+    diagnostics: 'Diagnóstico',
+    privacy: 'Privacidad',
     about: 'Acerca de',
+    aboutDescription: 'Información de versión, autor y repositorio de código.',
+    languageRegion: 'Idioma y región',
+    startupWindow: 'Inicio y ventana',
+    polling: 'Sincronización',
+    refreshNow: 'Actualizar ahora',
+    refreshStarted: 'Actualización iniciada.',
+    testNotificationSent: 'Notificación de prueba enviada.',
+    thresholds: 'Umbrales de uso',
+    links: 'Enlaces',
     interfaceLanguage: 'Idioma de la interfaz',
     interfaceLanguageDescription: 'Elige el idioma de la aplicación.',
     timeFormat: 'Formato de hora',
@@ -46,12 +59,6 @@ const es = {
     displaySettings: 'Ajustes de apariencia',
     theme: 'Tema',
     themeDescription: 'Elige el tema de apariencia de la aplicación.',
-    navbarPosition: 'Posición de la barra de navegación',
-    navbarPositionDescription: 'Coloca los controles de navegación a la izquierda o arriba.',
-    navbarPositions: {
-      left: 'Izquierda',
-      top: 'Arriba',
-    },
     zoomSettings: 'Configuración de zoom',
     pageZoom: 'Zoom de página',
     pageZoomDescription: 'Reduce o amplía el texto y los controles de la interfaz.',
@@ -68,6 +75,7 @@ const es = {
     startMinimizedDescription:
       'Inicia la aplicación oculta en el área de notificación en lugar de mostrar su ventana.',
     alwaysOnTop: 'Siempre visible',
+    alwaysOnTopDescription: 'Mantener la ventana de ajustes encima de otras ventanas.',
     checkUpdatesOnStartup: 'Buscar actualizaciones al iniciar',
     checkUpdatesOnStartupDescription:
       'Buscar en GitHub una nueva versión de Session Lens al iniciar la aplicación.',
@@ -116,6 +124,18 @@ const es = {
     envKeyDescription:
       'Esta clave se carga desde una variable de entorno y no se puede cambiar aquí.',
     envKeyPlaceholder: 'Desde la variable de entorno',
+    searchPlaceholder: 'Filtrar proveedores…',
+    filterAll: 'Todos',
+    filterEnabled: 'Habilitados',
+    filterOAuth: 'OAuth',
+    filterApiKey: 'Clave API',
+    noMatches: 'Ningún proveedor coincide con el filtro.',
+    clearFilter: 'Limpiar filtro',
+    oauthBadge: 'OAuth',
+    apiKeyBadge: 'Clave API',
+    envBadge: 'ENV',
+    reorderHint: 'Arrastra las filas para definir el orden en el icono y la información.',
+    reorderPausedHint: 'Limpia la búsqueda o los filtros para reordenar.',
   },
   icon: {
     tooltipScale: 'Escala de la información',
@@ -138,6 +158,8 @@ const es = {
     totalWeight: 'Total',
     shelfEmpty: 'Todos los proveedores de barras están en el icono',
     removeBar: 'Quitar barra',
+    availableProviders: 'Proveedores disponibles',
+    previewTitle: 'Vista previa del icono',
   },
   notifications: {
     enabled: 'Habilitar notificaciones',

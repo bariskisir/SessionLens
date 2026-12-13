@@ -3,6 +3,7 @@ out/
 dist/
 release/
 coverage/
+old/
 *.log
 .DS_Store
 Thumbs.db
