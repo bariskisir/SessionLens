@@ -39,6 +39,9 @@ export default defineConfig({
           build: {
             outDir: resolve(repositoryRoot, 'out/main'),
             emptyOutDir: true,
+            rollupOptions: {
+              external: ['koffi'],
+            },
           },
         },
       },

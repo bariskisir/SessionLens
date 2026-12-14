@@ -301,4 +301,43 @@ describe('TrayManager and live TooltipWindow refresh', () => {
     manager.dispose()
     expect(mocks.state.nativeThemeListeners.size).toBe(0)
   })
+
+  it('attaches Windows native tooltip suppression on win32 and disposes it before tray destruction', () => {
+    const mainWindow = new mocks.MockBrowserWindow() as unknown as BrowserWindow
+    const order: string[] = []
+    const disposeSuppression = vi.fn(() => {
+      order.push('disposeSuppression')
+    })
+    const suppressNativeTooltip = vi.fn(() => ({ dispose: disposeSuppression }))
+
+    const winManager = new TrayManager(
+      mainWindow,
+      { showTrayIcon: true, minimizeToTrayOnClose: true },
+      createLogger(),
+      'win32',
+      '',
+      suppressNativeTooltip,
+    )
+    const tray = mocks.state.createdTrays[0]
+    expect(tray).toBeDefined()
+    expect(suppressNativeTooltip).toHaveBeenCalledTimes(1)
+    tray?.destroy.mockImplementation(() => {
+      order.push('destroyTray')
+    })
+
+    winManager.dispose()
+    expect(order).toEqual(['disposeSuppression', 'destroyTray'])
+
+    suppressNativeTooltip.mockClear()
+    const linuxManager = new TrayManager(
+      mainWindow,
+      { showTrayIcon: true, minimizeToTrayOnClose: true },
+      createLogger(),
+      'linux',
+      'GNOME',
+      suppressNativeTooltip,
+    )
+    expect(suppressNativeTooltip).not.toHaveBeenCalled()
+    linuxManager.dispose()
+  })
 })

@@ -1,6 +1,6 @@
 {
   "name": "session-lens",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Session Lens desktop application",
   "main": "./out/main/index.js",
   "author": "bariskisir",
@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "electron-log": "5.4.4",
+    "koffi": "3.5.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -55,6 +56,10 @@
     "appId": "com.bariskisir.sessionlens",
     "productName": "Session Lens",
     "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },

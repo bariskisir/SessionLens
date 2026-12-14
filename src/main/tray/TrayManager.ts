@@ -23,6 +23,10 @@ import type { AppLogger } from '../logging/Logger'
 import type { IconBar } from './IconLayout'
 import { type TooltipSide, TooltipWindow } from './TooltipWindow'
 import { renderTrayIconPng, TRAY_ICON_SIZE } from './TrayIconRenderer'
+import {
+  type NativeTooltipSuppressionHandle,
+  suppressWindowsNativeTrayTooltip,
+} from './WindowsTrayTooltipSuppressor'
 
 type TraySettings = Pick<AppSettings, 'showTrayIcon' | 'minimizeToTrayOnClose'> &
   Partial<Pick<AppSettings, 'visual' | 'theme'>>
@@ -55,6 +59,7 @@ export const resolveTooltipSide = (
 
 export class TrayManager {
   private tray: Tray | null = null
+  private nativeTooltipSuppression: NativeTooltipSuppressionHandle | null = null
   private tooltip: TooltipWindow | null = null
   private lastUsageBars: IconBar[] = []
   private lastTooltipData: { cards: TooltipCard[]; scale: number } = { cards: [], scale: 100 }
@@ -77,6 +82,9 @@ export class TrayManager {
     private readonly logger: AppLogger,
     private readonly platform: NodeJS.Platform = process.platform,
     desktopEnvironment: string = detectDesktopEnvironment(),
+    private readonly suppressNativeTooltip: (
+      logger: AppLogger,
+    ) => NativeTooltipSuppressionHandle | null = suppressWindowsNativeTrayTooltip,
   ) {
     this.settings = { ...settings }
     this.desktopEnvironment = desktopEnvironment
@@ -187,6 +195,9 @@ export class TrayManager {
     try {
       const tray = new Tray(this.defaultTrayImage())
       this.tray = tray
+      if (this.platform === 'win32') {
+        this.nativeTooltipSuppression = this.suppressNativeTooltip(this.logger)
+      }
       const tooltip = new TooltipWindow(
         this.tooltipSide,
         () => this.trayAnchor(),
@@ -206,6 +217,9 @@ export class TrayManager {
       tooltip.preload()
     } catch (error) {
       this.logger.error('TrayManager', 'System tray icon could not be created.', error)
+      this.nativeTooltipSuppression?.dispose()
+      this.nativeTooltipSuppression = null
+      this.tray?.destroy()
       this.tray = null
       this.tooltip?.dispose()
       this.tooltip = null
@@ -273,6 +287,8 @@ export class TrayManager {
   }
 
   private destroyTrayIcon(): void {
+    this.nativeTooltipSuppression?.dispose()
+    this.nativeTooltipSuppression = null
     this.tray?.destroy()
     this.tray = null
     this.tooltip?.dispose()
