@@ -151,6 +151,13 @@ describe('WindowWarmupService', () => {
       settings,
       new Date('2026-01-01T05:05:00Z'),
     )
+    expect(warmWindow).not.toHaveBeenCalled()
+
+    await service.observe(
+      [geminiSession(0), geminiWeekly(0), thirdPartySession(0)],
+      settings,
+      new Date('2026-01-01T05:06:00Z'),
+    )
 
     expect(beginWarmCycle).toHaveBeenCalledTimes(1)
     expect(endWarmCycle).toHaveBeenCalledTimes(1)
@@ -213,6 +220,9 @@ describe('WindowWarmupService', () => {
 
     await service.observe([bucketA(60), bucketB(60)], settings)
     await service.observe([bucketA(0), bucketB(0)], settings)
+    expect(warmWindow).not.toHaveBeenCalled()
+
+    await service.observe([bucketA(0), bucketB(0)], settings)
     expect(warmWindow).toHaveBeenCalledTimes(2)
 
     await service.observe([bucketA(0), bucketB(0)], settings)
@@ -235,6 +245,11 @@ describe('WindowWarmupService', () => {
       settings,
       new Date('2026-01-01T10:05:00Z'),
     )
+    await service.observe(
+      [makeWindow({ usedPercent: 0, resetAt: null })],
+      settings,
+      new Date('2026-01-01T10:06:00Z'),
+    )
     expect(warmWindow).toHaveBeenCalledTimes(1)
 
     await service.observe(
@@ -249,7 +264,67 @@ describe('WindowWarmupService', () => {
       settings,
       new Date('2026-01-01T15:10:00Z'),
     )
+    expect(warmWindow).toHaveBeenCalledTimes(1)
+
+    await service.observe(
+      [makeWindow({ usedPercent: 0, resetAt: '2026-01-01T20:10:00Z' })],
+      settings,
+      new Date('2026-01-01T15:11:00Z'),
+    )
     expect(warmWindow).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores a single transient reset reading that recovers on the next observation', async () => {
+    const { provider, warmWindow } = createWarmableProvider('codex')
+    const service = new WindowWarmupService([provider], createLogger())
+    const settings = makeSettings(['codex'])
+
+    await service.observe(
+      [makeWindow({ usedPercent: 60, resetAt: '2026-01-01T10:00:00Z' })],
+      settings,
+      new Date('2026-01-01T09:00:00Z'),
+    )
+    await service.observe(
+      [makeWindow({ usedPercent: 0, resetAt: '2026-01-01T15:00:00Z' })],
+      settings,
+      new Date('2026-01-01T09:05:00Z'),
+    )
+    expect(service.hasPendingConfirmation()).toBe(true)
+    await service.observe(
+      [makeWindow({ usedPercent: 60, resetAt: '2026-01-01T10:00:00Z' })],
+      settings,
+      new Date('2026-01-01T09:10:00Z'),
+    )
+    expect(service.hasPendingConfirmation()).toBe(false)
+    expect(warmWindow).not.toHaveBeenCalled()
+  })
+
+  it('confirms an early reset that persists without waiting for the previous resetAt', async () => {
+    const { provider, warmWindow } = createWarmableProvider('codex')
+    const service = new WindowWarmupService([provider], createLogger())
+    const settings = makeSettings(['codex'])
+    const futureResetAt = '2026-01-01T20:00:00Z'
+
+    await service.observe(
+      [makeWindow({ usedPercent: 60, resetAt: futureResetAt })],
+      settings,
+      new Date('2026-01-01T09:00:00Z'),
+    )
+    await service.observe(
+      [makeWindow({ usedPercent: 0, resetAt: futureResetAt })],
+      settings,
+      new Date('2026-01-01T09:05:00Z'),
+    )
+    expect(service.hasPendingConfirmation()).toBe(true)
+    expect(warmWindow).not.toHaveBeenCalled()
+
+    await service.observe(
+      [makeWindow({ usedPercent: 0, resetAt: futureResetAt })],
+      settings,
+      new Date('2026-01-01T09:10:00Z'),
+    )
+    expect(service.hasPendingConfirmation()).toBe(false)
+    expect(warmWindow).toHaveBeenCalledTimes(1)
   })
 
   it('does not warm when option is disabled or fluctuations are tiny', async () => {

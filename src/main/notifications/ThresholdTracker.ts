@@ -19,14 +19,12 @@ interface WindowNotificationState {
   notifiedLevel: ThresholdLevel | null
   fullNotified: boolean
   resetArmed: boolean
-  resetPending: boolean
   lastSeenCycle: number
 }
 
 const THRESHOLD_HYSTERESIS_PERCENT = 5
 const RESET_MIN_DROP_PERCENT = 10
 const RESET_REARM_PERCENT = 10
-const RESET_DEADLINE_TOLERANCE_MS = 60_000
 const MAX_MISSING_CYCLES = 288
 
 const windowKey = (window: UsageWindow): string => {
@@ -54,6 +52,15 @@ const parseTime = (value: string | null | undefined): number | null => {
 const normalizeResetAt = (value: string | null | undefined): string | null => {
   const parsed = parseTime(value)
   return parsed === null ? null : new Date(parsed).toISOString()
+}
+
+const formatResetDateTime = (value: string): string => {
+  const date = new Date(value)
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  return `${day}.${month}.${date.getFullYear()} ${hours}:${minutes}`
 }
 
 const levelForFraction = (
@@ -91,12 +98,16 @@ const dedupeWindows = (windows: UsageWindow[]): UsageWindow[] => {
 export class ThresholdTracker {
   private readonly states = new Map<string, WindowNotificationState>()
   private cycle = 0
+  private pendingConfirmation = false
 
   public evaluate(
     currentWindows: UsageWindow[],
     notification: NotificationSettings,
+    deferNotifications = false,
   ): ThresholdNotification[] {
+    const checkpoint = deferNotifications ? this.createCheckpoint() : null
     this.cycle += 1
+    this.pendingConfirmation = false
     const high = clampPercent(notification.high) / 100
     const critical = clampPercent(notification.critical) / 100
     const thresholdGapPercent = Math.max(0, (critical - high) * 100)
@@ -122,7 +133,6 @@ export class ThresholdTracker {
           notifiedLevel: levelForFraction(currentFraction, high, critical),
           fullNotified: currentFraction >= 1,
           resetArmed: true,
-          resetPending: false,
           lastSeenCycle: this.cycle,
         })
         continue
@@ -134,38 +144,27 @@ export class ThresholdTracker {
         state.notifiedLevel = levelForFraction(currentFraction, high, critical)
         state.fullNotified = currentFraction >= 1
         state.resetArmed = true
-        state.resetPending = false
         state.lastSeenCycle = this.cycle
         continue
       }
 
       const previousPercent = state.usedPercent
       const previousFraction = previousPercent / 100
-      const previousResetAt = parseTime(state.resetAt)
-      const currentResetAtMs = parseTime(currentResetAt)
-      const resetAtAdvanced =
-        currentResetAtMs !== null &&
-        previousResetAt !== null &&
-        currentResetAtMs > previousResetAt + RESET_DEADLINE_TOLERANCE_MS
-      if (resetAtAdvanced) state.resetPending = true
-
-      const hasResetTimestamps = currentResetAtMs !== null && previousResetAt !== null
-      const dropPercent = previousPercent - currentPercent
-      const meaningfulDrop =
-        previousPercent >= RESET_MIN_DROP_PERCENT && dropPercent >= RESET_MIN_DROP_PERCENT
-      const resetEvidence =
-        meaningfulDrop &&
-        currentPercent <= RESET_REARM_PERCENT &&
-        (state.resetPending || !hasResetTimestamps)
-
-      const resetDetected = currentFraction < previousFraction && state.resetArmed && resetEvidence
-
       const windowMeta = {
         providerId: current.providerId,
         providerName: current.providerName,
         label: current.label,
         subLabel: current.subLabel ?? null,
       }
+
+      const dropPercent = previousPercent - currentPercent
+      const meaningfulDrop =
+        previousPercent >= RESET_MIN_DROP_PERCENT && dropPercent >= RESET_MIN_DROP_PERCENT
+      const resetDetected =
+        currentFraction < previousFraction &&
+        state.resetArmed &&
+        meaningfulDrop &&
+        currentPercent <= RESET_REARM_PERCENT
 
       if (resetDetected) {
         notifications.push({
@@ -176,12 +175,14 @@ export class ThresholdTracker {
         state.notifiedLevel = levelForFraction(currentFraction, high, critical)
         state.fullNotified = currentFraction >= 1
         state.resetArmed = false
-        state.resetPending = false
       } else if (currentFraction >= critical) {
         if (currentFraction >= 1 && !state.fullNotified) {
+          const resetAtText = currentResetAt
+            ? ` Resets at ${formatResetDateTime(currentResetAt)}`
+            : ''
           notifications.push({
             level: 'critical',
-            message: `${current.providerName} ${windowLabel(current)} at 100% — limit reached!`,
+            message: `${current.providerName} ${windowLabel(current)} at 100% — limit reached!${resetAtText}`,
             window: windowMeta,
           })
           state.notifiedLevel = 'critical'
@@ -225,12 +226,45 @@ export class ThresholdTracker {
     }
 
     this.pruneExpiredStates()
+
+    if (checkpoint && notifications.length > 0) {
+      this.restoreCheckpoint(checkpoint)
+      this.pendingConfirmation = true
+      return []
+    }
+
     return notifications
+  }
+
+  public hasPendingConfirmation(): boolean {
+    return this.pendingConfirmation
   }
 
   public resetBaseline(): void {
     this.states.clear()
     this.cycle = 0
+    this.pendingConfirmation = false
+  }
+
+  private createCheckpoint(): {
+    cycle: number
+    states: Map<string, WindowNotificationState>
+  } {
+    return {
+      cycle: this.cycle,
+      states: new Map([...this.states].map(([key, state]) => [key, { ...state }])),
+    }
+  }
+
+  private restoreCheckpoint(checkpoint: {
+    cycle: number
+    states: Map<string, WindowNotificationState>
+  }): void {
+    this.states.clear()
+    for (const [key, state] of checkpoint.states) {
+      this.states.set(key, state)
+    }
+    this.cycle = checkpoint.cycle
   }
 
   private pruneExpiredStates(): void {

@@ -21,6 +21,7 @@ interface WindowObservation {
   warmedResetAtMs: number | null
   warmedAtMs: number | null
   pendingReason: PendingWarmReason | null
+  candidateReason: 'reset' | 'moving-reset' | null
   lastSeenCycle: number
 }
 
@@ -84,6 +85,15 @@ export class WindowWarmupService {
     this.warmableProviders = new Map(
       providers.filter(isWarmableProvider).map((provider) => [provider.id, provider]),
     )
+  }
+
+  public hasPendingConfirmation(): boolean {
+    for (const providerState of this.states.values()) {
+      for (const observation of providerState.values()) {
+        if (observation.candidateReason !== null) return true
+      }
+    }
+    return false
   }
 
   public async observe(
@@ -155,9 +165,10 @@ export class WindowWarmupService {
           if (observation.pendingReason !== null) {
             const target = current.warmupTarget ?? fallbackTargetForWindow(current)
             const list = pendingByTarget.get(target.key) ?? []
-            list.push({ window: current, observation, resetAtMs: currentResetAtMs })
+            list.push({ window: current, observation, resetAtMs: observation.resetAtMs })
             pendingByTarget.set(target.key, list)
           }
+          observation.lastSeenCycle = this.cycle
         }
 
         if (pendingByTarget.size > 0) {
@@ -169,14 +180,6 @@ export class WindowWarmupService {
           } finally {
             provider.endWarmCycle?.()
           }
-        }
-
-        for (const [key, current] of currentWindows) {
-          const observation = providerState.get(key)
-          if (!observation) continue
-          observation.usedPercent = current.usedPercent
-          observation.resetAtMs = parseResetAtMs(current.resetAt)
-          observation.lastSeenCycle = this.cycle
         }
 
         for (const [key, observation] of providerState) {
@@ -198,6 +201,7 @@ export class WindowWarmupService {
       warmedResetAtMs: null,
       warmedAtMs: null,
       pendingReason: null,
+      candidateReason: null,
       lastSeenCycle: this.cycle,
     }
   }
@@ -207,6 +211,27 @@ export class WindowWarmupService {
     currentUsedPercent: number,
     currentResetAtMs: number | null,
   ): void {
+    const isMovingReset = (): boolean =>
+      currentUsedPercent < LOW_USAGE_THRESHOLD_PERCENT &&
+      !observation.warmedForWindow &&
+      currentResetAtMs !== null &&
+      observation.resetAtMs !== null &&
+      currentResetAtMs > observation.resetAtMs + RESET_DRIFT_TOLERANCE_MS
+
+    if (observation.candidateReason !== null) {
+      const reason = observation.candidateReason
+      observation.candidateReason = null
+      const confirmed =
+        currentUsedPercent < LOW_USAGE_THRESHOLD_PERCENT && (reason === 'reset' || isMovingReset())
+      if (confirmed) {
+        observation.warmedForWindow = true
+        observation.pendingReason = reason
+        observation.usedPercent = currentUsedPercent
+        observation.resetAtMs = currentResetAtMs
+        return
+      }
+    }
+
     if (observation.warmedForWindow && observation.pendingReason === null) {
       if (observation.warmedResetAtMs === null && currentResetAtMs !== null) {
         observation.warmedResetAtMs = currentResetAtMs
@@ -232,8 +257,7 @@ export class WindowWarmupService {
       currentUsedPercent < LOW_USAGE_THRESHOLD_PERCENT
 
     if (usageReset) {
-      observation.warmedForWindow = true
-      observation.pendingReason = 'reset'
+      observation.candidateReason = 'reset'
       return
     }
 
@@ -242,17 +266,13 @@ export class WindowWarmupService {
       observation.warmedResetAtMs = null
       observation.warmedAtMs = null
       observation.pendingReason = null
+      observation.usedPercent = currentUsedPercent
+      observation.resetAtMs = currentResetAtMs
       return
     }
 
-    if (
-      !observation.warmedForWindow &&
-      currentResetAtMs !== null &&
-      observation.resetAtMs !== null &&
-      currentResetAtMs > observation.resetAtMs + RESET_DRIFT_TOLERANCE_MS
-    ) {
-      observation.warmedForWindow = true
-      observation.pendingReason = 'moving-reset'
+    if (isMovingReset()) {
+      observation.candidateReason = 'moving-reset'
       return
     }
 
@@ -260,6 +280,9 @@ export class WindowWarmupService {
       observation.warmedForWindow = true
       observation.pendingReason = 'idle'
     }
+
+    observation.usedPercent = currentUsedPercent
+    observation.resetAtMs = currentResetAtMs
   }
 
   private async warmTargetGroup(

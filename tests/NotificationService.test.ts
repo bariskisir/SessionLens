@@ -64,18 +64,51 @@ describe('NotificationService', () => {
     )
     expect(emitted).toEqual([])
 
-    await service.processWindows(
-      [
-        makeWindow({ label: 'Session', usedPercent: 75 }),
-        makeWindow({ label: 'Weekly', usedPercent: 95 }),
-      ],
-      settings,
-      emitNative,
-    )
+    const windows = [
+      makeWindow({ label: 'Session', usedPercent: 75 }),
+      makeWindow({ label: 'Weekly', usedPercent: 95 }),
+    ]
+    const pending = await service.processWindows(windows, settings, emitNative)
+    expect(pending).toBe(true)
+    expect(emitted).toEqual([])
 
+    const confirmed = await service.processWindows(windows, settings, emitNative, true)
+    expect(confirmed).toBe(false)
     expect(emitted.map((item) => item.level)).toEqual(['critical', 'high'])
     expect(urls.filter((url) => url.includes('api.telegram.org'))).toHaveLength(2)
     expect(urls.filter((url) => url.includes('discord.com'))).toHaveLength(2)
+  })
+
+  it('drops a deferred notification when the confirmation reading is back to normal', async () => {
+    const service = new NotificationService(createLogger())
+    const settings: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      notification: {
+        ...DEFAULT_SETTINGS.notification,
+        enabled: true,
+        telegram: { enabled: false, token: null, chatId: '' },
+        discord: { enabled: false, webhookUrl: null, username: 'Lens' },
+      },
+    }
+    const emitNative = vi.fn()
+
+    await service.processWindows([makeWindow({ usedPercent: 60 })], settings, emitNative)
+    const pending = await service.processWindows(
+      [makeWindow({ usedPercent: 0 })],
+      settings,
+      emitNative,
+    )
+    expect(pending).toBe(true)
+    expect(emitNative).not.toHaveBeenCalled()
+
+    const confirmed = await service.processWindows(
+      [makeWindow({ usedPercent: 60 })],
+      settings,
+      emitNative,
+      true,
+    )
+    expect(confirmed).toBe(false)
+    expect(emitNative).not.toHaveBeenCalled()
   })
 
   it('keeps baseline updated while notifications are disabled', async () => {

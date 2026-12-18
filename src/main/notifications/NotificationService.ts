@@ -32,10 +32,14 @@ export class NotificationService {
     windows: UsageWindow[],
     settings: AppSettings,
     emitNative: NativeNotificationEmitter,
-  ): Promise<void> {
+    confirmed = false,
+  ): Promise<boolean> {
     const notification = settings.notification
-    const items = this.tracker.evaluate(windows, notification)
-    if (!notification.enabled || items.length === 0) return
+    const defer = !confirmed && notification.enabled
+    const items = this.tracker.evaluate(windows, notification, defer)
+    if (!notification.enabled) return false
+    if (defer && this.tracker.hasPendingConfirmation()) return true
+    if (items.length === 0) return false
 
     for (const level of SEVERITY_ORDER) {
       const levelItems = items.filter((item) => item.level === level)
@@ -50,6 +54,7 @@ export class NotificationService {
       emitNative(level, message)
       await this.sendRemote(message, settings)
     }
+    return false
   }
 
   private async sendRemote(message: string, settings: AppSettings): Promise<void> {

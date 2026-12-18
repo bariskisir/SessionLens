@@ -81,6 +81,66 @@ describe('ThresholdTracker', () => {
     ).toEqual([])
   })
 
+  it('defers notification-producing results and restores state when confirmation rejects them', () => {
+    const tracker = new ThresholdTracker()
+    const settings = notification()
+
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 82, resetAt: resetAt(10) })], settings),
+    ).toEqual([])
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 0, resetAt: resetAt(15) })], settings, true),
+    ).toEqual([])
+    expect(tracker.hasPendingConfirmation()).toBe(true)
+
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 82, resetAt: resetAt(10) })], settings),
+    ).toEqual([])
+    expect(tracker.hasPendingConfirmation()).toBe(false)
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 0, resetAt: resetAt(15) })], settings),
+    ).toMatchObject([{ level: 'reset', message: 'Claude Session reset to 0%' }])
+  })
+
+  it('confirms an early reset without consulting resetAt when the second reading persists', () => {
+    const tracker = new ThresholdTracker()
+    const settings = notification()
+    const futureResetAt = resetAt(23)
+
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 80, resetAt: futureResetAt })], settings),
+    ).toEqual([])
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 0, resetAt: futureResetAt })], settings, true),
+    ).toEqual([])
+    expect(tracker.hasPendingConfirmation()).toBe(true)
+
+    expect(
+      tracker.evaluate([usageWindow({ usedPercent: 0, resetAt: futureResetAt })], settings),
+    ).toMatchObject([{ level: 'reset', message: 'Claude Session reset to 0%' }])
+    expect(tracker.hasPendingConfirmation()).toBe(false)
+  })
+
+  it('includes the reset date and time in the 100% notification', () => {
+    const tracker = new ThresholdTracker()
+    const settings = notification()
+    const resetDate = new Date(2026, 0, 2, 14, 35, 0)
+
+    expect(
+      tracker.evaluate(
+        [usageWindow({ usedPercent: 95, resetAt: resetDate.toISOString() })],
+        settings,
+      ),
+    ).toEqual([])
+    const full = tracker.evaluate(
+      [usageWindow({ usedPercent: 100, resetAt: resetDate.toISOString() })],
+      settings,
+    )
+    expect(full).toHaveLength(1)
+    expect(full[0]?.message).toContain('100%')
+    expect(full[0]?.message).toContain('Resets at 02.01.2026 14:35')
+  })
+
   it('deduplicates repeated bucket identities before evaluating', () => {
     const tracker = new ThresholdTracker()
     const settings = notification()
