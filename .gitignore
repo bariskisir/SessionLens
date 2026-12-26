@@ -11,3 +11,7 @@ Thumbs.db
 .vscode/
 *.tsbuildinfo
 brag-output/
+/target/
+*.pdb
+/settings.json
+/telemetry.json

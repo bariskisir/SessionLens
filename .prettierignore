@@ -1,7 +1,0 @@
-node_modules/
-out/
-dist/
-release/
-coverage/
-old/
-package-lock.json

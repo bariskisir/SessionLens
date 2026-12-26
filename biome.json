@@ -1,6 +1,0 @@
-{
-  "$schema": "https://biomejs.dev/schemas/2.6.5/schema.json",
-  "files": {
-    "includes": ["**", "!old/**", "!out/**", "!dist/**", "!release/**", "!coverage/**"]
-  }
-}
