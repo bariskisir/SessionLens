@@ -10,7 +10,10 @@ import {
 } from '../src/renderer/src/utils/trayLayout'
 import { LOCALE_RESOURCES, resolveInitialLocale, translate } from '../src/renderer/src/i18n'
 import { AppStore } from '../src/renderer/src/state/AppStore'
-import { SettingsPersistenceQueue } from '../src/renderer/src/state/SettingsPersistenceQueue'
+import {
+  applySettingsPatch,
+  SettingsPersistenceQueue,
+} from '../src/renderer/src/state/SettingsPersistenceQueue'
 import { formatDate } from '../src/renderer/src/utils/formatters'
 
 const flattenKeys = (obj: Record<string, unknown>, prefix = ''): string[] => {
@@ -81,6 +84,22 @@ describe('SettingsPersistenceQueue', () => {
     await expect(second).resolves.toMatchObject({ theme: 'light' })
     expect(order).toEqual(['first', 'second'])
   })
+
+  it('merges partial patches onto settings without mutating the original snapshot', () => {
+    const original = structuredClone(DEFAULT_SETTINGS)
+    const updated = applySettingsPatch(original, {
+      theme: 'dark',
+      pageZoom: 1.2,
+      alwaysOnTop: true,
+    })
+
+    expect(updated.theme).toBe('dark')
+    expect(updated.pageZoom).toBe(1.2)
+    expect(updated.alwaysOnTop).toBe(true)
+    expect(original.theme).toBe('system')
+    expect(original.pageZoom).toBe(1)
+    expect(original.alwaysOnTop).toBe(false)
+  })
 })
 
 describe('Localization', () => {
@@ -109,11 +128,20 @@ describe('Formatters', () => {
 })
 
 describe('Tray icon bar layout helpers', () => {
-  it('borrows weight from the heaviest bar instead of deleting a 1% bar when full', () => {
+  it('borrows weight from the heaviest bar, honors insertIndex order, and uses 1% remainder', () => {
     const bars = { Codex: 99, Claude: 1 }
     const updated = addBarProvider(bars, 'Antigravity', 1)
-    expect(updated).toEqual({ Codex: 50, Claude: 1, Antigravity: 49 })
+    expect(updated).toEqual({ Codex: 50, Antigravity: 49, Claude: 1 })
+    expect(Object.keys(updated)).toEqual(['Codex', 'Antigravity', 'Claude'])
     expect(Object.values(updated).reduce((sum, w) => sum + w, 0)).toBe(100)
+
+    const withRemainder = addBarProvider({ Codex: 99 }, 'Claude', 0)
+    expect(withRemainder).toEqual({ Claude: 50, Codex: 50 })
+    expect(Object.keys(withRemainder)).toEqual(['Claude', 'Codex'])
+
+    const withFreeSpace = addBarProvider({ Codex: 40, Claude: 30 }, 'Antigravity', 0)
+    expect(withFreeSpace).toEqual({ Antigravity: 30, Codex: 40, Claude: 30 })
+    expect(Object.keys(withFreeSpace)).toEqual(['Antigravity', 'Codex', 'Claude'])
   })
 
   it('computes dynamic max weight, clamps edits, reorders, and removes bars cleanly', () => {

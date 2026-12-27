@@ -21,6 +21,21 @@ export const updateBarWeight = (
   return next
 }
 
+const insertBarAt = (
+  bars: Record<string, number>,
+  providerName: string,
+  weight: number,
+  insertIndex?: number,
+): Record<string, number> => {
+  const entries = Object.entries(bars)
+  const index =
+    insertIndex === undefined ? entries.length : Math.max(0, Math.min(entries.length, insertIndex))
+  entries.splice(index, 0, [providerName, weight])
+  const next: Record<string, number> = {}
+  for (const [name, value] of entries) next[name] = value
+  return next
+}
+
 export const addBarProvider = (
   bars: Record<string, number>,
   providerName: string,
@@ -28,33 +43,34 @@ export const addBarProvider = (
 ): Record<string, number> => {
   if (bars[providerName] !== undefined) return bars
   const totalWeight = Object.values(bars).reduce((sum, weight) => sum + weight, 0)
-  const availableWeight = 100 - totalWeight
-  const next = { ...bars }
+  const availableWeight = Math.max(0, 100 - totalWeight)
 
   if (availableWeight >= 2) {
-    next[providerName] = Math.min(50, availableWeight)
-    return next
+    return insertBarAt(bars, providerName, Math.min(50, availableWeight), insertIndex)
   }
 
-  const names = Object.keys(next)
+  const names = Object.keys(bars)
   const preferredName = insertIndex !== undefined ? names[insertIndex] : undefined
   const donorName =
-    preferredName && (next[preferredName] ?? 0) >= 2
+    preferredName && (bars[preferredName] ?? 0) >= 2
       ? preferredName
       : names.reduce<string | null>((heaviest, candidate) => {
-          const weight = next[candidate] ?? 0
+          const weight = bars[candidate] ?? 0
           if (weight < 2) return heaviest
-          if (!heaviest || weight > (next[heaviest] ?? 0)) return candidate
+          if (!heaviest || weight > (bars[heaviest] ?? 0)) return candidate
           return heaviest
         }, null)
 
-  if (!donorName) return bars
+  if (!donorName) {
+    return availableWeight >= 1
+      ? insertBarAt(bars, providerName, availableWeight, insertIndex)
+      : bars
+  }
 
-  const donorWeight = next[donorName] ?? 0
+  const donorWeight = bars[donorName] ?? 0
   const half = Math.max(1, Math.floor(donorWeight / 2))
-  next[donorName] = donorWeight - half
-  next[providerName] = half
-  return next
+  const next = { ...bars, [donorName]: donorWeight - half }
+  return insertBarAt(next, providerName, half + availableWeight, insertIndex)
 }
 
 export const removeBarProvider = (

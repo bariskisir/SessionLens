@@ -2,6 +2,7 @@ import { renameSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/appInfo'
+import type { ResolvedTheme } from '@shared/types'
 import { app, BrowserWindow, screen } from 'electron'
 import type { AppLogger } from '../logging/Logger'
 import { isTrustedRendererNavigation } from './NavigationPolicy'
@@ -35,6 +36,7 @@ export class WindowManager {
     logger: AppLogger,
     showOnReady = true,
     startMinimized = false,
+    theme: ResolvedTheme = 'dark',
   ): Promise<BrowserWindow> {
     this.logger = logger
     const storedState = await this.loadWindowState()
@@ -50,12 +52,16 @@ export class WindowManager {
       minWidth: 450,
       minHeight: 300,
       show: false,
-      backgroundColor: '#181818',
+      backgroundColor: theme === 'dark' ? '#141416' : '#f8f8fa',
       title: APP_NAME,
       ...(process.platform === 'darwin'
         ? {
             titleBarStyle: 'hidden' as const,
-            titleBarOverlay: { color: '#1f1f1f', symbolColor: '#ffffff99', height: 42 },
+            titleBarOverlay: {
+              color: theme === 'dark' ? '#18181b' : '#f2f2f5',
+              symbolColor: theme === 'dark' ? '#ffffff99' : '#00000099',
+              height: 42,
+            },
           }
         : { frame: false }),
       webPreferences: {

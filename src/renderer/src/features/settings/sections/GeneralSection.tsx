@@ -59,11 +59,12 @@ export const GeneralSection = (): React.JSX.Element => {
   const { t } = useTranslation()
 
   const changePageZoom = (delta: number): void => {
-    const pageZoom = Math.min(
-      PAGE_ZOOM_LIMITS.max,
-      Math.max(PAGE_ZOOM_LIMITS.min, Number((settings.pageZoom + delta).toFixed(1))),
-    )
-    void settingsCommands.saveSettings({ pageZoom })
+    void settingsCommands.updateSettings((current) => ({
+      pageZoom: Math.min(
+        PAGE_ZOOM_LIMITS.max,
+        Math.max(PAGE_ZOOM_LIMITS.min, Number((current.pageZoom + delta).toFixed(1))),
+      ),
+    }))
   }
 
   return (
@@ -128,12 +129,13 @@ export const GeneralSection = (): React.JSX.Element => {
             />
             <div className={styles.swatchControl}>
               <fieldset aria-label={t('settings.accentColor')} className={styles.colorSwatches}>
-                {ACCENT_COLORS.map((color) => {
+                {ACCENT_COLORS.map((color, index) => {
                   const selected = settings.accentColor === color
                   const hex = ACCENT_SWATCH_COLORS[color]
                   const label = t(ACCENT_LABEL_KEYS[color])
+                  const placement = index >= ACCENT_COLORS.length - 3 ? 'top-end' : 'top'
                   return (
-                    <Tooltip key={color} title={label}>
+                    <Tooltip key={color} placement={placement} title={label}>
                       <button
                         type="button"
                         aria-pressed={selected}
@@ -167,7 +169,7 @@ export const GeneralSection = (): React.JSX.Element => {
                 />
               </Tooltip>
               <span className={styles.stepperValue}>{Math.round(settings.pageZoom * 100)}%</span>
-              <Tooltip title={t('settings.zoomIn')}>
+              <Tooltip placement="top-end" title={t('settings.zoomIn')}>
                 <Button
                   size="sm"
                   variant="ghost"

@@ -206,6 +206,8 @@ describe('TrayManager and live TooltipWindow refresh', () => {
     expect(tooltip.isVisible()).toBe(true)
     expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
     expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"percent":25')
+    expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"maxWidth":1904')
+    expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"maxHeight":1024')
 
     tooltip.webContents.executeJavaScript.mockResolvedValueOnce({ width: 310, height: 190 })
     manager.setTooltip([sampleCard(68)], 110)

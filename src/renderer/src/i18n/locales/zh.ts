@@ -99,6 +99,7 @@ const zh = {
     unattendedUpdatesDescription: '在后台下载更新，静默安装并自动重启，无需询问。',
     checkUpdates: '检查',
     checking: '正在检查更新…',
+    updateIdle: '准备检查更新。',
     upToDate: '您正在使用最新版本。',
     updateAvailable: '版本 {{version}} 可用。',
     downloading: '正在下载更新… {{percent}}%',

@@ -1,4 +1,4 @@
-import type { AppSettingsPatch } from '@shared/types'
+import type { SettingsPatchBuilder } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { appStore } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -9,10 +9,10 @@ import { NavigationActions } from './NavigationActions'
 import { WindowControls } from './WindowControls'
 
 interface TitlebarProps {
-  onSettingsChange: (patch: AppSettingsPatch) => Promise<void>
+  onSettingsUpdate: (buildPatch: SettingsPatchBuilder) => Promise<void>
 }
 
-export const Titlebar = ({ onSettingsChange }: TitlebarProps): React.JSX.Element => {
+export const Titlebar = ({ onSettingsUpdate }: TitlebarProps): React.JSX.Element => {
   const platform = useAppSelector((state) => state.platform)
   const { t } = useTranslation()
 
@@ -30,7 +30,7 @@ export const Titlebar = ({ onSettingsChange }: TitlebarProps): React.JSX.Element
         />
       </div>
       <div className={styles.rightActions}>
-        <NavigationActions onSettingsChange={onSettingsChange} />
+        <NavigationActions onSettingsUpdate={onSettingsUpdate} />
         <WindowControls />
       </div>
     </header>

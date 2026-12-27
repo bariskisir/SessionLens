@@ -104,6 +104,7 @@ const fr = {
       'Télécharger les mises à jour en arrière-plan, les installer silencieusement et redémarrer sans confirmation.',
     checkUpdates: 'Vérifier',
     checking: 'Recherche de mises à jour…',
+    updateIdle: 'Prêt à rechercher des mises à jour.',
     upToDate: 'Vous utilisez la dernière version.',
     updateAvailable: 'La version {{version}} est disponible.',
     downloading: 'Téléchargement… {{percent}} %',

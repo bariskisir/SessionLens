@@ -103,6 +103,7 @@ const en = {
       'Download updates in the background, install them silently, and restart without asking.',
     checkUpdates: 'Check now',
     checking: 'Checking for updates...',
+    updateIdle: 'Ready to check for updates.',
     upToDate: 'Application is up to date.',
     updateAvailable: 'Version {{version}} is available.',
     downloading: 'Downloading update... {{percent}}%',

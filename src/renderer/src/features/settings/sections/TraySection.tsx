@@ -7,7 +7,7 @@ import type {
   TrayIconLayoutSettings,
 } from '@shared/types'
 import { GripVertical, Minus, Monitor, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -16,7 +16,6 @@ import { SettingLabel, Tooltip } from '@renderer/ui/Feedback'
 import { NumberField } from '@renderer/ui/Fields'
 import { SegmentedControl } from '@renderer/ui/SegmentedControl'
 import { Switch } from '@renderer/ui/Switch'
-import styles from '../SettingsPage.module.css'
 import {
   addBarProvider,
   maxBarWeightFor,
@@ -24,20 +23,29 @@ import {
   reorderBarProviders,
   updateBarWeight,
 } from '@renderer/utils/trayLayout'
+import styles from '../SettingsPage.module.css'
 
 const isInteractiveControl = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('input, textarea, button') !== null
+
+type DragSource = { kind: 'shelf' | 'placed'; name: string }
 
 export const TraySection = (): React.JSX.Element => {
   const settings = useAppSelector((state) => state.settings)
   const settingsCommands = useSettingsCommands()
   const { t } = useTranslation()
-  const [layout, setLayout] = useState<TrayIconLayoutSettings>(settings.visual.iconLayout)
+  const layout = settings.visual.iconLayout
+  const [dragSource, setDragSource] = useState<DragSource | null>(null)
   const [draggingOverIcon, setDraggingOverIcon] = useState(false)
   const [draggingOverShelf, setDraggingOverShelf] = useState(false)
   const [dropTargetBar, setDropTargetBar] = useState<string | null>(null)
 
-  useEffect(() => setLayout(settings.visual.iconLayout), [settings.visual.iconLayout])
+  const clearDragState = (): void => {
+    setDragSource(null)
+    setDraggingOverIcon(false)
+    setDraggingOverShelf(false)
+    setDropTargetBar(null)
+  }
 
   const changeTrayIcon = (showTrayIcon: boolean): void => {
     void settingsCommands.saveSettings({
@@ -61,19 +69,26 @@ export const TraySection = (): React.JSX.Element => {
   }
 
   const changeTooltipScale = (delta: number): void => {
-    const direction = delta > 0 ? 1 : -1
-    const current = settings.visual.scale
-    const step = direction > 0 ? (current < 150 ? 10 : 50) : current <= 150 ? 10 : 50
-    const scale = Math.min(
-      VISUAL_SCALE_LIMITS.max,
-      Math.max(VISUAL_SCALE_LIMITS.min, current + direction * step),
-    )
-    void settingsCommands.saveSettings({ visual: { ...settings.visual, scale } })
+    void settingsCommands.updateSettings((current) => {
+      const direction = delta > 0 ? 1 : -1
+      const currentScale = current.visual.scale
+      const step = direction > 0 ? (currentScale < 150 ? 10 : 50) : currentScale <= 150 ? 10 : 50
+      const scale = Math.min(
+        VISUAL_SCALE_LIMITS.max,
+        Math.max(VISUAL_SCALE_LIMITS.min, currentScale + direction * step),
+      )
+      return { visual: { ...current.visual, scale } }
+    })
   }
 
-  const saveLayout = (iconLayout: TrayIconLayoutSettings): void => {
-    setLayout(iconLayout)
-    void settingsCommands.saveSettings({ visual: { ...settings.visual, iconLayout } })
+  const updateLayout = (
+    updater: (current: TrayIconLayoutSettings) => TrayIconLayoutSettings,
+  ): void => {
+    void settingsCommands.updateSettings((current) => {
+      const iconLayout = updater(current.visual.iconLayout)
+      if (iconLayout === current.visual.iconLayout) return {}
+      return { visual: { ...current.visual, iconLayout } }
+    })
   }
 
   const placedProviders = Object.keys(layout.bars)
@@ -91,18 +106,24 @@ export const TraySection = (): React.JSX.Element => {
   const remainingWeight = Math.max(0, 100 - totalWeight)
 
   const addProvider = (providerName: string, insertIndex?: number): void => {
-    const bars = addBarProvider(layout.bars, providerName, insertIndex)
-    if (bars !== layout.bars) saveLayout({ ...layout, bars })
+    updateLayout((current) => {
+      const bars = addBarProvider(current.bars, providerName, insertIndex)
+      return bars === current.bars ? current : { ...current, bars }
+    })
   }
 
   const removeProvider = (providerName: string): void => {
-    const bars = removeBarProvider(layout.bars, providerName)
-    if (bars !== layout.bars) saveLayout({ ...layout, bars })
+    updateLayout((current) => {
+      const bars = removeBarProvider(current.bars, providerName)
+      return bars === current.bars ? current : { ...current, bars }
+    })
   }
 
   const reorderPlaced = (sourceName: string, targetName: string): void => {
-    const bars = reorderBarProviders(layout.bars, sourceName, targetName)
-    if (bars !== layout.bars) saveLayout({ ...layout, bars })
+    updateLayout((current) => {
+      const bars = reorderBarProviders(current.bars, sourceName, targetName)
+      return bars === current.bars ? current : { ...current, bars }
+    })
   }
 
   let offset = 0
@@ -190,7 +211,9 @@ export const TraySection = (): React.JSX.Element => {
                   { value: 'below', label: t('icon.tooltipPositions.below') },
                 ]}
                 onChange={(position) =>
-                  void settingsCommands.saveSettings({ visual: { ...settings.visual, position } })
+                  void settingsCommands.updateSettings((current) => ({
+                    visual: { ...current.visual, position },
+                  }))
                 }
               />
             </div>
@@ -212,7 +235,7 @@ export const TraySection = (): React.JSX.Element => {
                 />
               </Tooltip>
               <span className={styles.stepperValue}>{settings.visual.scale}%</span>
-              <Tooltip title={t('settings.zoomIn')}>
+              <Tooltip placement="top-end" title={t('settings.zoomIn')}>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -230,9 +253,9 @@ export const TraySection = (): React.JSX.Element => {
                   disabled={settings.visual.scale === VISUAL_SCALE_LIMITS.default}
                   icon={<RotateCcw size={13} />}
                   onClick={() =>
-                    void settingsCommands.saveSettings({
-                      visual: { ...settings.visual, scale: VISUAL_SCALE_LIMITS.default },
-                    })
+                    void settingsCommands.updateSettings((current) => ({
+                      visual: { ...current.visual, scale: VISUAL_SCALE_LIMITS.default },
+                    }))
                   }
                 />
               </Tooltip>
@@ -274,7 +297,7 @@ export const TraySection = (): React.JSX.Element => {
                     ),
                   },
                 ]}
-                onChange={(mode) => saveLayout({ ...layout, mode })}
+                onChange={(mode) => updateLayout((current) => ({ ...current, mode }))}
               />
             </div>
           </div>
@@ -286,8 +309,9 @@ export const TraySection = (): React.JSX.Element => {
                   <span>{t('icon.availableProviders')}</span>
                 </div>
                 <aside
-                  className={`${styles.barShelf} ${draggingOverShelf ? styles.barShelfActive : ''}`}
+                  className={`${styles.barShelf} ${draggingOverShelf && dragSource?.kind === 'placed' ? styles.barShelfActive : ''}`}
                   onDragOver={(event) => {
+                    if (dragSource?.kind !== 'placed') return
                     event.preventDefault()
                     event.dataTransfer.dropEffect = 'move'
                     if (!draggingOverShelf) setDraggingOverShelf(true)
@@ -299,9 +323,8 @@ export const TraySection = (): React.JSX.Element => {
                   }}
                   onDrop={(event) => {
                     event.preventDefault()
-                    setDraggingOverShelf(false)
-                    setDropTargetBar(null)
                     const token = event.dataTransfer.getData('text/plain')
+                    clearDragState()
                     if (token.startsWith('placed:')) removeProvider(token.slice('placed:'.length))
                   }}
                 >
@@ -313,14 +336,11 @@ export const TraySection = (): React.JSX.Element => {
                       className={styles.barShelfItem}
                       onClick={() => addProvider(provider.name)}
                       onDragStart={(event) => {
+                        setDragSource({ kind: 'shelf', name: provider.name })
                         event.dataTransfer.effectAllowed = 'move'
                         event.dataTransfer.setData('text/plain', `shelf:${provider.name}`)
                       }}
-                      onDragEnd={() => {
-                        setDraggingOverIcon(false)
-                        setDraggingOverShelf(false)
-                        setDropTargetBar(null)
-                      }}
+                      onDragEnd={clearDragState}
                     >
                       <GripVertical className={styles.iconBarGrip} size={14} />
                       <span>{provider.name}</span>
@@ -341,8 +361,9 @@ export const TraySection = (): React.JSX.Element => {
                 </div>
                 <section
                   aria-label={t('icon.previewTitle')}
-                  className={`${styles.iconArea} ${draggingOverIcon ? styles.iconAreaActive : ''}`}
+                  className={`${styles.iconArea} ${draggingOverIcon && dragSource !== null ? styles.iconAreaActive : ''}`}
                   onDragOver={(event) => {
+                    if (dragSource === null) return
                     event.preventDefault()
                     event.dataTransfer.dropEffect = 'move'
                     if (!draggingOverIcon) setDraggingOverIcon(true)
@@ -354,10 +375,14 @@ export const TraySection = (): React.JSX.Element => {
                   }}
                   onDrop={(event) => {
                     event.preventDefault()
-                    setDraggingOverIcon(false)
-                    setDropTargetBar(null)
                     const token = event.dataTransfer.getData('text/plain')
-                    if (token.startsWith('shelf:')) addProvider(token.slice('shelf:'.length))
+                    clearDragState()
+                    if (token.startsWith('shelf:')) {
+                      addProvider(token.slice('shelf:'.length))
+                    } else if (token.startsWith('placed:')) {
+                      const lastPlaced = placedProviders.at(-1)?.name
+                      if (lastPlaced) reorderPlaced(token.slice('placed:'.length), lastPlaced)
+                    }
                   }}
                 >
                   {previewBars.length === 0 ? (
@@ -369,6 +394,12 @@ export const TraySection = (): React.JSX.Element => {
                       const barStyle = anchorBottom
                         ? { bottom: `${Math.max(0, 100 - (top + weight))}%`, height: `${weight}%` }
                         : { top: `${top}%`, height: `${weight}%` }
+                      const isDraggingBar =
+                        dragSource?.kind === 'placed' && dragSource.name === provider.name
+                      const isDropTarget =
+                        dropTargetBar === provider.name &&
+                        dragSource !== null &&
+                        !(dragSource.kind === 'placed' && dragSource.name === provider.name)
 
                       return (
                         <article
@@ -377,26 +408,38 @@ export const TraySection = (): React.JSX.Element => {
                           className={[
                             styles.iconPreviewBar,
                             compact ? styles.iconPreviewBarCompact : '',
-                            dropTargetBar === provider.name ? styles.iconPreviewBarDropTarget : '',
+                            isDraggingBar ? styles.iconPreviewBarDragging : '',
+                            isDropTarget ? styles.iconPreviewBarDropTarget : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
                           style={barStyle}
                           onMouseDownCapture={(event) => {
-                            event.currentTarget.draggable = !isInteractiveControl(event.target)
-                          }}
-                          onMouseUpCapture={(event) => {
-                            event.currentTarget.draggable = true
+                            const bar = event.currentTarget
+                            if (isInteractiveControl(event.target)) {
+                              bar.draggable = false
+                              window.addEventListener(
+                                'mouseup',
+                                () => {
+                                  bar.draggable = true
+                                },
+                                { once: true },
+                              )
+                            } else {
+                              bar.draggable = true
+                            }
                           }}
                           onDragStart={(event) => {
                             if (isInteractiveControl(event.target)) {
                               event.preventDefault()
                               return
                             }
+                            setDragSource({ kind: 'placed', name: provider.name })
                             event.dataTransfer.effectAllowed = 'move'
                             event.dataTransfer.setData('text/plain', `placed:${provider.name}`)
                           }}
                           onDragOver={(event) => {
+                            if (dragSource === null) return
                             event.preventDefault()
                             event.dataTransfer.dropEffect = 'move'
                             if (dropTargetBar !== provider.name) setDropTargetBar(provider.name)
@@ -412,9 +455,8 @@ export const TraySection = (): React.JSX.Element => {
                           onDrop={(event) => {
                             event.preventDefault()
                             event.stopPropagation()
-                            setDraggingOverIcon(false)
-                            setDropTargetBar(null)
                             const token = event.dataTransfer.getData('text/plain')
+                            clearDragState()
                             if (token.startsWith('placed:')) {
                               reorderPlaced(token.slice('placed:'.length), provider.name)
                             } else if (token.startsWith('shelf:')) {
@@ -423,9 +465,7 @@ export const TraySection = (): React.JSX.Element => {
                           }}
                           onDragEnd={(event) => {
                             event.currentTarget.draggable = true
-                            setDraggingOverIcon(false)
-                            setDraggingOverShelf(false)
-                            setDropTargetBar(null)
+                            clearDragState()
                           }}
                         >
                           <span>{provider.name}</span>
@@ -437,10 +477,10 @@ export const TraySection = (): React.JSX.Element => {
                               max={maxBarWeightFor(layout.bars, provider.name)}
                               value={weight}
                               onChange={(nextWeight) =>
-                                saveLayout({
-                                  ...layout,
-                                  bars: updateBarWeight(layout.bars, provider.name, nextWeight),
-                                })
+                                updateLayout((current) => ({
+                                  ...current,
+                                  bars: updateBarWeight(current.bars, provider.name, nextWeight),
+                                }))
                               }
                             />
                             <span className={styles.iconPreviewPercent} aria-hidden="true">
@@ -459,7 +499,7 @@ export const TraySection = (): React.JSX.Element => {
                       )
                     })
                   )}
-                  {remainingWeight > 0 && (
+                  {previewBars.length > 0 && remainingWeight > 0 && (
                     <div
                       className={styles.iconPreviewEmpty}
                       style={{ top: `${totalWeight}%`, height: `${remainingWeight}%` }}

@@ -1,6 +1,7 @@
 import { APP_NAME } from '@shared/appInfo'
-import type { DiscordSettings, TelegramSettings } from '@shared/types'
+import type { DiscordSettings, NotificationSettings, TelegramSettings } from '@shared/types'
 import { Send } from 'lucide-react'
+import { useState } from 'react'
 import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
@@ -16,6 +17,7 @@ export const NotificationsSection = (): React.JSX.Element => {
   const settingsCommands = useSettingsCommands()
   const desktop = useDesktopCommands()
   const { t } = useTranslation()
+  const [sendingTest, setSendingTest] = useState(false)
 
   const notificationsEnabled = settings.notification.enabled
   const high = settings.notification.high
@@ -23,16 +25,31 @@ export const NotificationsSection = (): React.JSX.Element => {
   const telegramEnabled = settings.notification.telegram.enabled
   const discordEnabled = settings.notification.discord.enabled
 
-  const saveTelegram = (telegram: TelegramSettings): void => {
-    void settingsCommands.saveSettings({
-      notification: { ...settings.notification, telegram },
-    })
+  const updateNotification = (
+    updater: (current: NotificationSettings) => NotificationSettings,
+  ): void => {
+    void settingsCommands.updateSettings((current) => ({
+      notification: updater(current.notification),
+    }))
   }
 
-  const saveDiscord = (discord: DiscordSettings): void => {
-    void settingsCommands.saveSettings({
-      notification: { ...settings.notification, discord },
-    })
+  const updateTelegram = (updater: (current: TelegramSettings) => TelegramSettings): void => {
+    updateNotification((current) => ({
+      ...current,
+      telegram: updater(current.telegram),
+    }))
+  }
+
+  const updateDiscord = (updater: (current: DiscordSettings) => DiscordSettings): void => {
+    updateNotification((current) => ({
+      ...current,
+      discord: updater(current.discord),
+    }))
+  }
+
+  const handleSendTest = (): void => {
+    setSendingTest(true)
+    void desktop.sendTestNotification().finally(() => setSendingTest(false))
   }
 
   return (
@@ -43,7 +60,7 @@ export const NotificationsSection = (): React.JSX.Element => {
           <p>{t('settings.notificationsDescription')}</p>
         </div>
         <div className={styles.pageHeaderActions}>
-          <Button icon={<Send size={14} />} onClick={() => void desktop.sendTestNotification()}>
+          <Button icon={<Send size={14} />} loading={sendingTest} onClick={handleSendTest}>
             {t('notifications.testButton')}
           </Button>
         </div>
@@ -63,11 +80,7 @@ export const NotificationsSection = (): React.JSX.Element => {
               <Switch
                 ariaLabel={t('notifications.enabled')}
                 checked={notificationsEnabled}
-                onChange={(enabled) =>
-                  void settingsCommands.saveSettings({
-                    notification: { ...settings.notification, enabled },
-                  })
-                }
+                onChange={(enabled) => updateNotification((current) => ({ ...current, enabled }))}
               />
             </div>
           </div>
@@ -86,9 +99,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                 max={Math.max(1, critical - 1)}
                 value={high}
                 onChange={(nextHigh) =>
-                  void settingsCommands.saveSettings({
-                    notification: { ...settings.notification, high: nextHigh },
-                  })
+                  updateNotification((current) => ({ ...current, high: nextHigh }))
                 }
               />
               <span className={styles.unitLabel}>%</span>
@@ -109,9 +120,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                 max={100}
                 value={critical}
                 onChange={(nextCritical) =>
-                  void settingsCommands.saveSettings({
-                    notification: { ...settings.notification, critical: nextCritical },
-                  })
+                  updateNotification((current) => ({ ...current, critical: nextCritical }))
                 }
               />
               <span className={styles.unitLabel}>%</span>
@@ -164,9 +173,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                 <Switch
                   ariaLabel={t('notifications.telegram.enabled')}
                   checked={telegramEnabled}
-                  onChange={(enabled) =>
-                    saveTelegram({ ...settings.notification.telegram, enabled })
-                  }
+                  onChange={(enabled) => updateTelegram((current) => ({ ...current, enabled }))}
                 />
               </div>
             </div>
@@ -186,7 +193,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       value={settings.notification.telegram.token ?? ''}
                       normalize={(value) => value.trim()}
                       onChange={(value) =>
-                        saveTelegram({ ...settings.notification.telegram, token: value || null })
+                        updateTelegram((current) => ({ ...current, token: value || null }))
                       }
                     />
                   </div>
@@ -202,9 +209,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       ariaLabel={t('notifications.telegram.chatId')}
                       value={settings.notification.telegram.chatId}
                       normalize={(value) => value.trim()}
-                      onChange={(chatId) =>
-                        saveTelegram({ ...settings.notification.telegram, chatId })
-                      }
+                      onChange={(chatId) => updateTelegram((current) => ({ ...current, chatId }))}
                     />
                   </div>
                 </div>
@@ -222,7 +227,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                 <Switch
                   ariaLabel={t('notifications.discord.enabled')}
                   checked={discordEnabled}
-                  onChange={(enabled) => saveDiscord({ ...settings.notification.discord, enabled })}
+                  onChange={(enabled) => updateDiscord((current) => ({ ...current, enabled }))}
                 />
               </div>
             </div>
@@ -242,10 +247,10 @@ export const NotificationsSection = (): React.JSX.Element => {
                       value={settings.notification.discord.webhookUrl ?? ''}
                       normalize={(value) => value.trim()}
                       onChange={(value) =>
-                        saveDiscord({
-                          ...settings.notification.discord,
+                        updateDiscord((current) => ({
+                          ...current,
                           webhookUrl: value || null,
-                        })
+                        }))
                       }
                     />
                   </div>
@@ -263,7 +268,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       value={settings.notification.discord.username}
                       normalize={(value) => value.trim() || APP_NAME}
                       onChange={(username) =>
-                        saveDiscord({ ...settings.notification.discord, username })
+                        updateDiscord((current) => ({ ...current, username }))
                       }
                     />
                   </div>

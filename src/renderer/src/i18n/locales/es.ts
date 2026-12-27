@@ -104,6 +104,7 @@ const es = {
       'Descargar actualizaciones en segundo plano, instalarlas silenciosamente y reiniciar sin pedir confirmación.',
     checkUpdates: 'Verificar',
     checking: 'Buscando actualizaciones…',
+    updateIdle: 'Listo para buscar actualizaciones.',
     upToDate: 'Estás usando la última versión.',
     updateAvailable: 'La versión {{version}} está disponible.',
     downloading: 'Descargando actualización… {{percent}}%',

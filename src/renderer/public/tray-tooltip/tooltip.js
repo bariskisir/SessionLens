@@ -114,10 +114,17 @@ window.setTooltip = (data) => {
   const stack = el('div', 'stack')
   const cards = (data.cards || []).filter((card) => !card.hide)
   const total = cards.length
-  const maxPerCol = Math.max(6, Math.floor(window.screen.availHeight / 70))
+  const availHeight =
+    data.maxHeight && data.maxHeight > 0 ? data.maxHeight : window.screen.availHeight
+  const maxPerCol = Math.max(3, Math.floor(availHeight / (70 * userScale)))
   const cols = total <= maxPerCol ? 1 : Math.ceil(total / maxPerCol)
   const colWidth = 150
   const desiredWidth = Math.min(120 + cols * colWidth, 900)
+  const maxUnscaledWidth =
+    data.maxWidth && data.maxWidth > 0
+      ? Math.max(120, Math.floor(data.maxWidth / userScale))
+      : desiredWidth
+  const effectiveWidth = Math.min(desiredWidth, maxUnscaledWidth)
   if (cols > 1) {
     stack.classList.add('stack--multi')
     stack.style.gridTemplateColumns = `repeat(${cols}, 1fr)`
@@ -131,7 +138,12 @@ window.setTooltip = (data) => {
   body.appendChild(stack)
   panel.appendChild(body)
   app.appendChild(panel)
-  app.style.width = `${desiredWidth}px`
+  app.style.width = `${effectiveWidth}px`
+  if (data.maxHeight && data.maxHeight > 0) {
+    panel.style.maxHeight = `${Math.max(80, Math.floor(data.maxHeight / userScale))}px`
+  } else {
+    panel.style.removeProperty('max-height')
+  }
   if (userScale !== 1) {
     app.style.zoom = userScale
     panel.style.setProperty('--panel-radius', `${9 / userScale}px`)

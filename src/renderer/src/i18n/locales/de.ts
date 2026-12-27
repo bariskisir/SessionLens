@@ -104,6 +104,7 @@ const de = {
       'Updates im Hintergrund herunterladen, ohne Rückfrage installieren und die Anwendung neu starten.',
     checkUpdates: 'Prüfen',
     checking: 'Suche nach Updates…',
+    updateIdle: 'Bereit zur Update-Prüfung.',
     upToDate: 'Sie verwenden die neueste Version.',
     updateAvailable: 'Version {{version}} ist verfügbar.',
     downloading: 'Update wird geladen… {{percent}} %',

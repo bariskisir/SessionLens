@@ -55,6 +55,7 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
   ipcMain.handle(IpcChannel.AppBootstrap, async (event) => {
     assertSender(event.sender)
     const settings = await services.settingsStore.loadSettings()
+    window.setAlwaysOnTop(settings.alwaysOnTop)
     window.webContents.setZoomFactor(settings.pageZoom)
 
     const environmentApiKeys: Record<string, string> = {}
@@ -132,9 +133,10 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
     assertSender(event.sender)
     if (theme !== 'light' && theme !== 'dark') throw new Error('Invalid theme.')
     services.tray.setResolvedTheme(theme)
+    window.setBackgroundColor(theme === 'dark' ? '#141416' : '#f8f8fa')
     if (process.platform === 'darwin') {
       window.setTitleBarOverlay({
-        color: theme === 'dark' ? '#1f1f1f' : '#f4f4f4',
+        color: theme === 'dark' ? '#18181b' : '#f2f2f5',
         symbolColor: theme === 'dark' ? '#ffffff99' : '#00000099',
         height: 42,
       })

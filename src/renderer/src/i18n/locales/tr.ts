@@ -104,6 +104,7 @@ const tr = {
       'Güncellemeleri arka planda indirir, onay istemeden sessizce kurar ve uygulamayı yeniden başlatır.',
     checkUpdates: 'Şimdi denetle',
     checking: 'Güncellemeler denetleniyor...',
+    updateIdle: 'Güncellemeleri denetlemeye hazır.',
     upToDate: 'Uygulama güncel.',
     updateAvailable: '{{version}} sürümü kullanılabilir.',
     downloading: 'Güncelleme indiriliyor... %{{percent}}',

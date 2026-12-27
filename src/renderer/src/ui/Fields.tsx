@@ -205,6 +205,7 @@ export const SecretField = ({
         disabled={disabled}
         aria-pressed={visible}
         aria-label={visible ? t('common.hide') : t('common.show')}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setVisible((current) => !current)}
       >
         {visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -303,10 +304,20 @@ export const NumberField = ({
     if (clamped !== value) onChange(clamped)
   }
 
+  const trimmedDraft = draft.trim()
+  const parsedDraft = Number(trimmedDraft)
+  const invalidDraft =
+    trimmedDraft !== '' && (!/^-?\d+$/.test(trimmedDraft) || parsedDraft < min || parsedDraft > max)
+
   return (
     <input
       type="text"
       inputMode="numeric"
+      role="spinbutton"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-invalid={invalidDraft || undefined}
       className={`${styles.field} ${styles.numberField} ${className ?? ''}`}
       value={draft}
       disabled={disabled}

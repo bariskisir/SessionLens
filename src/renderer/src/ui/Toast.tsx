@@ -28,6 +28,8 @@ const ToastContext = createContext<ToastContextValue>({
 
 let nextToastId = 1
 
+const MAX_VISIBLE_TOASTS = 4
+
 export const ToastProvider = ({ children }: PropsWithChildren): React.JSX.Element => {
   const [messages, setMessages] = useState<ToastMessage[]>([])
   const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -43,14 +45,36 @@ export const ToastProvider = ({ children }: PropsWithChildren): React.JSX.Elemen
 
   const enqueue = useCallback((kind: ToastMessage['kind'], text: string): void => {
     const id = nextToastId++
-    setMessages((current) => [...current, { id, text, kind }])
-    const timer = setTimeout(
-      () => {
-        timersRef.current.delete(id)
-        setMessages((current) => current.filter((item) => item.id !== id))
-      },
-      kind === 'error' ? 3_500 : 2_400,
-    )
+    const duration = kind === 'error' ? 3_500 : 2_400
+    setMessages((current) => {
+      const deduplicated = current.filter((item) => {
+        const duplicate = item.kind === kind && item.text === text
+        if (duplicate) {
+          const existingTimer = timersRef.current.get(item.id)
+          if (existingTimer !== undefined) {
+            clearTimeout(existingTimer)
+            timersRef.current.delete(item.id)
+          }
+        }
+        return !duplicate
+      })
+      const next = [...deduplicated, { id, text, kind }]
+      while (next.length > MAX_VISIBLE_TOASTS) {
+        const dropped = next.shift()
+        if (dropped) {
+          const droppedTimer = timersRef.current.get(dropped.id)
+          if (droppedTimer !== undefined) {
+            clearTimeout(droppedTimer)
+            timersRef.current.delete(dropped.id)
+          }
+        }
+      }
+      return next
+    })
+    const timer = setTimeout(() => {
+      timersRef.current.delete(id)
+      setMessages((current) => current.filter((item) => item.id !== id))
+    }, duration)
     timersRef.current.set(id, timer)
   }, [])
 

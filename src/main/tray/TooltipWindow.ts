@@ -140,9 +140,10 @@ export class TooltipWindow {
     if (!window || window.isDestroyed()) return
     if (this.disposed || !this.active || sequence !== this.renderSequence) return
 
+    const context = this.resolveDisplayContext()
     let size: { width: number; height: number }
     try {
-      size = await this.measure(window)
+      size = await this.measure(window, context.maxWidth, context.maxHeight)
     } catch (error) {
       this.logger.warn('TooltipWindow', 'Tray tooltip content could not be rendered.', error)
       this.invalidateWindow(window)
@@ -153,7 +154,7 @@ export class TooltipWindow {
     if (this.disposed || !this.active || sequence !== this.renderSequence) return
 
     try {
-      this.placeAndPresent(window, size)
+      this.placeAndPresent(window, size, context)
     } catch (error) {
       this.logger.warn('TooltipWindow', 'Tray tooltip popup could not be shown.', error)
       this.invalidateWindow(window)
@@ -216,8 +217,34 @@ export class TooltipWindow {
     return window
   }
 
-  private async measure(window: BrowserWindow): Promise<{ width: number; height: number }> {
-    const payload = JSON.stringify(this.data)
+  private resolveDisplayContext(): {
+    anchor: Rectangle | null
+    work: Rectangle
+    maxWidth: number
+    maxHeight: number
+  } {
+    const anchor = this.resolveAnchor()
+    const display = anchor
+      ? screen.getDisplayNearestPoint({
+          x: anchor.x + Math.floor(anchor.width / 2),
+          y: anchor.y + Math.floor(anchor.height / 2),
+        })
+      : screen.getPrimaryDisplay()
+    const work = display.workArea
+    return {
+      anchor,
+      work,
+      maxWidth: Math.max(120, work.width - TOOLTIP_MARGIN * 2),
+      maxHeight: Math.max(80, work.height - TOOLTIP_MARGIN * 2),
+    }
+  }
+
+  private async measure(
+    window: BrowserWindow,
+    maxWidth: number,
+    maxHeight: number,
+  ): Promise<{ width: number; height: number }> {
+    const payload = JSON.stringify({ ...this.data, maxWidth, maxHeight })
     const measured = (await withTimeout(
       window.webContents.executeJavaScript(
         `(()=>{try{window.setTooltip(${payload})}catch(e){return{error:String(e)}}const p=document.querySelector('.panel');if(!p)return{error:'no panel'};const r=p.getBoundingClientRect();return{width:Math.ceil(r.width),height:Math.ceil(r.height)}})()`,
@@ -231,15 +258,12 @@ export class TooltipWindow {
     }
   }
 
-  private placeAndPresent(window: BrowserWindow, size: { width: number; height: number }): void {
-    const anchor = this.resolveAnchor()
-    const display = anchor
-      ? screen.getDisplayNearestPoint({
-          x: anchor.x + Math.floor(anchor.width / 2),
-          y: anchor.y + Math.floor(anchor.height / 2),
-        })
-      : screen.getPrimaryDisplay()
-    const work = display.workArea
+  private placeAndPresent(
+    window: BrowserWindow,
+    size: { width: number; height: number },
+    context: { anchor: Rectangle | null; work: Rectangle; maxWidth: number; maxHeight: number },
+  ): void {
+    const { anchor, work } = context
     const width = Math.max(1, Math.min(size.width, work.width - TOOLTIP_MARGIN * 2))
     const height = Math.max(1, Math.min(size.height, work.height - TOOLTIP_MARGIN * 2))
     const x = anchor

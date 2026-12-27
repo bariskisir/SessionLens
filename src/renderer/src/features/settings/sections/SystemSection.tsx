@@ -1,6 +1,7 @@
 import { LOG_LEVELS } from '@shared/constants'
 import type { LogLevel, UpdateStateEvent } from '@shared/types'
 import { ExternalLink, FolderOpen, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
 import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
@@ -13,6 +14,7 @@ import styles from '../SettingsPage.module.css'
 
 const useUpdateStatus = (update: UpdateStateEvent): string => {
   const { t } = useTranslation()
+  if (update.state === 'idle') return t('settings.updateIdle')
   if (update.state === 'checking') return t('settings.checking')
   if (update.state === 'available') {
     return t('settings.updateAvailable', { version: update.version })
@@ -35,6 +37,17 @@ export const SystemSection = (): React.JSX.Element => {
   const desktop = useDesktopCommands()
   const updateStatus = useUpdateStatus(update)
   const { t } = useTranslation()
+  const [installingUpdate, setInstallingUpdate] = useState(false)
+
+  const updateDescription =
+    update.state === 'error' && update.message
+      ? `${t('settings.version', { version })} — ${update.message}`
+      : t('settings.version', { version })
+
+  const handleInstallUpdate = (): void => {
+    setInstallingUpdate(true)
+    void desktop.installUpdate().finally(() => setInstallingUpdate(false))
+  }
 
   return (
     <>
@@ -51,10 +64,10 @@ export const SystemSection = (): React.JSX.Element => {
         </div>
         <div className={styles.card}>
           <div className={`${styles.row} ${styles.updateRow}`}>
-            <SettingLabel title={updateStatus} description={t('settings.version', { version })} />
+            <SettingLabel title={updateStatus} description={updateDescription} />
             <div className={styles.control}>
               {update.state === 'downloaded' ? (
-                <Button variant="primary" onClick={() => void desktop.installUpdate()}>
+                <Button variant="primary" loading={installingUpdate} onClick={handleInstallUpdate}>
                   {t('settings.installNow')}
                 </Button>
               ) : update.state === 'available' && update.pageUrl ? (

@@ -103,6 +103,7 @@ const ja = {
       'アップデートをバックグラウンドでダウンロードし、確認なしでインストールして再起動します。',
     checkUpdates: '今すぐ確認',
     checking: 'アップデートを確認中…',
+    updateIdle: 'アップデートの確認準備ができています。',
     upToDate: 'アプリケーションは最新です。',
     updateAvailable: 'バージョン {{version}} が利用可能です。',
     downloading: 'アップデートをダウンロード中… {{percent}}%',

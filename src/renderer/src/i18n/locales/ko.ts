@@ -102,6 +102,7 @@ const ko = {
       '업데이트를 백그라운드에서 다운로드하고 묻지 않고 자동으로 설치한 뒤 다시 시작합니다.',
     checkUpdates: '지금 확인',
     checking: '업데이트 확인 중…',
+    updateIdle: '업데이트를 확인할 준비가 되었습니다.',
     upToDate: '최신 버전을 사용 중입니다.',
     updateAvailable: '버전 {{version}}을(를) 사용할 수 있습니다.',
     downloading: '업데이트 다운로드 중… {{percent}}%',

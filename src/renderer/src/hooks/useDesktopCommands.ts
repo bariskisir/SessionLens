@@ -35,8 +35,9 @@ export const useDesktopCommands = () => {
       await window.app.checkForUpdates()
     } catch (error) {
       logger.error('Application update check failed.', error)
+      showError(t('settings.updateError'))
     }
-  }, [])
+  }, [showError, t])
 
   const installUpdate = useCallback(async (): Promise<void> => {
     try {

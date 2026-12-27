@@ -1,5 +1,6 @@
-import type { AppSettingsPatch, ThemeMode } from '@shared/types'
+import type { ThemeMode } from '@shared/types'
 import { Monitor, Moon, Pin, PinOff, Settings, Sun } from 'lucide-react'
+import type { SettingsPatchBuilder } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { appStore } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -14,11 +15,11 @@ const NEXT_THEME: Record<ThemeMode, ThemeMode> = {
 }
 
 interface NavigationActionsProps {
-  onSettingsChange: (patch: AppSettingsPatch) => Promise<void>
+  onSettingsUpdate: (buildPatch: SettingsPatchBuilder) => Promise<void>
 }
 
 export const NavigationActions = ({
-  onSettingsChange,
+  onSettingsUpdate,
 }: NavigationActionsProps): React.JSX.Element => {
   const settings = useAppSelector((state) => state.settings)
   const { t } = useTranslation()
@@ -38,15 +39,17 @@ export const NavigationActions = ({
           aria-pressed={settings.alwaysOnTop}
           aria-label={t('settings.alwaysOnTop')}
           icon={settings.alwaysOnTop ? <Pin size={16} /> : <PinOff size={16} />}
-          onClick={() => void onSettingsChange({ alwaysOnTop: !settings.alwaysOnTop })}
+          onClick={() =>
+            void onSettingsUpdate((current) => ({ alwaysOnTop: !current.alwaysOnTop }))
+          }
         />
       </Tooltip>
-      <Tooltip placement="bottom" title={t(`themes.${settings.theme}`)}>
+      <Tooltip placement="bottom-end" title={t(`themes.${settings.theme}`)}>
         <Button
           variant="ghost"
           aria-label={t(`themes.${settings.theme}`)}
           icon={themeIcon()}
-          onClick={() => void onSettingsChange({ theme: NEXT_THEME[settings.theme] })}
+          onClick={() => void onSettingsUpdate((current) => ({ theme: NEXT_THEME[current.theme] }))}
         />
       </Tooltip>
       <Tooltip placement="bottom-end" title={t('nav.settings')}>

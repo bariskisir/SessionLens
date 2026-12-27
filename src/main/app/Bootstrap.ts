@@ -9,7 +9,7 @@ import { probeConfiguredProviderIds } from '../providers/core/CredentialProbe'
 import { createProviderRegistry } from '../providers/registry'
 import { SettingsStore } from '../settings/SettingsStore'
 import { TelemetryService } from '../telemetry/TelemetryService'
-import { TrayManager } from '../tray/TrayManager'
+import { resolveTooltipTheme, TrayManager } from '../tray/TrayManager'
 import { UpdateService } from '../updates/UpdateService'
 import { UsageAggregator } from '../usage/UsageAggregator'
 import { UsageScheduler } from '../usage/UsageScheduler'
@@ -93,7 +93,13 @@ export const runApplication = (): void => {
     const updater = new UpdateService(logger)
     updater.applySettings(settings)
 
-    const window = await windowManager.createWindow(logger, !startHidden, settings.startMinimized)
+    const window = await windowManager.createWindow(
+      logger,
+      !startHidden,
+      settings.startMinimized,
+      resolveTooltipTheme(settings.theme),
+    )
+    window.setAlwaysOnTop(settings.alwaysOnTop)
 
     activeTray?.dispose()
     const tray = new TrayManager(

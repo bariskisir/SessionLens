@@ -63,7 +63,7 @@ body {
   flex-direction: column;
   gap: 8px;
   width: 100%;
-  min-width: 260px;
+  min-width: 0;
   padding: 6px 10px;
   border: 0;
   border-radius: var(--panel-radius);
@@ -88,7 +88,6 @@ body {
   display: flex;
   flex-direction: column;
   height: auto;
-  max-height: 100vh;
   min-height: 0;
   padding: 4px 0;
   overflow: hidden;
@@ -308,7 +307,11 @@ body {
 }
 
 .metric__sub {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -349,14 +352,19 @@ body {
 }
 
 .metric__pct {
+  flex: 0 0 auto;
   color: var(--text-primary);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .metric__reset {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-secondary);
   font-size: 10px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

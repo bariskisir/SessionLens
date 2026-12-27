@@ -31,6 +31,22 @@ const POPUP_MIN_HEIGHT = 80
 const VIEWPORT_MARGIN = 8
 const TITLEBAR_SAFE_TOP = 42
 
+const findScrollBounds = (element: HTMLElement): { top: number; bottom: number } => {
+  let top = TITLEBAR_SAFE_TOP
+  let bottom = window.innerHeight
+  let parent = element.parentElement
+  while (parent && parent !== document.body) {
+    const overflowY = getComputedStyle(parent).overflowY
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      const bounds = parent.getBoundingClientRect()
+      top = Math.max(top, bounds.top)
+      bottom = Math.min(bottom, bounds.bottom)
+    }
+    parent = parent.parentElement
+  }
+  return { top, bottom }
+}
+
 export const SelectField = <T extends string>({
   value,
   options,
@@ -59,7 +75,8 @@ export const SelectField = <T extends string>({
     const trigger = triggerRef.current
     if (!trigger) return false
     const rect = trigger.getBoundingClientRect()
-    if (rect.bottom <= TITLEBAR_SAFE_TOP || rect.top >= window.innerHeight) {
+    const scrollBounds = findScrollBounds(trigger)
+    if (rect.top < scrollBounds.top || rect.bottom > scrollBounds.bottom) {
       return false
     }
 
@@ -72,10 +89,14 @@ export const SelectField = <T extends string>({
       POPUP_MIN_HEIGHT,
       Math.min(POPUP_MAX_HEIGHT, Math.floor(available - POPUP_GAP)),
     )
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(rect.left, window.innerWidth - rect.width - VIEWPORT_MARGIN),
+    )
 
     if (placeAbove) {
       setPosition({
-        left: rect.left,
+        left,
         width: rect.width,
         maxHeight,
         bottom: window.innerHeight - rect.top + POPUP_GAP,
@@ -83,7 +104,7 @@ export const SelectField = <T extends string>({
       return true
     }
     setPosition({
-      left: rect.left,
+      left,
       width: rect.width,
       maxHeight,
       top: rect.bottom + POPUP_GAP,
@@ -149,13 +170,15 @@ export const SelectField = <T extends string>({
     }
   }, [closeMenu, open, updatePosition])
 
+  const positioned = position !== null
+
   useEffect(() => {
-    if (!open || highlightedIndex < 0) return
+    if (!open || !positioned || highlightedIndex < 0) return
     const item = popupRef.current?.children.item(highlightedIndex)
     if (item instanceof HTMLElement) {
       item.scrollIntoView({ block: 'nearest' })
     }
-  }, [highlightedIndex, open])
+  }, [highlightedIndex, open, positioned])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
     if (disabled || options.length === 0) return

@@ -104,6 +104,7 @@ const pt = {
       'Transferir atualizações em segundo plano, instalá-las silenciosamente e reiniciar sem pedir confirmação.',
     checkUpdates: 'Verificar',
     checking: 'A procurar atualizações…',
+    updateIdle: 'Pronto para procurar atualizações.',
     upToDate: 'Está a utilizar a versão mais recente.',
     updateAvailable: 'A versão {{version}} está disponível.',
     downloading: 'A transferir atualização… {{percent}}%',

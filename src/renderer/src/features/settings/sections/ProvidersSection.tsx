@@ -6,8 +6,6 @@ import { useState } from 'react'
 import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
-import { createRendererLogger } from '@renderer/services/RendererLogger'
-import { appStore } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
 import { Button } from '@renderer/ui/Button'
 import { SettingLabel, Tooltip } from '@renderer/ui/Feedback'
@@ -16,8 +14,6 @@ import { Switch } from '@renderer/ui/Switch'
 import styles from '../SettingsPage.module.css'
 
 type ProviderFilter = 'all' | 'enabled' | 'oauth' | 'apiKey'
-
-const logger = createRendererLogger('ProvidersSection')
 
 const monogramOf = (name: string): string => {
   const letters = name.replace(/[^a-zA-Z0-9]/g, '')
@@ -37,27 +33,33 @@ export const ProvidersSection = (): React.JSX.Element => {
   const [filter, setFilter] = useState<ProviderFilter>('all')
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
-  const updateProvider = (updated: ProviderSettings): void => {
-    const providers = settings.providers.map((provider) =>
-      provider.name === updated.name ? updated : provider,
-    )
-    void settingsCommands.saveSettings({ providers })
+  const updateProvider = (
+    providerName: string,
+    updater: (provider: ProviderSettings) => ProviderSettings,
+  ): void => {
+    void settingsCommands.updateSettings((current) => ({
+      providers: current.providers.map((provider) =>
+        provider.name === providerName ? updater(provider) : provider,
+      ),
+    }))
   }
 
   const moveProvider = (fromIndex: number, toIndex: number): void => {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return
-    const previous = settings.providers
-    const providers = [...previous]
-    const [moved] = providers.splice(fromIndex, 1)
-    if (!moved) return
-    providers.splice(toIndex, 0, moved)
-    appStore.setSettings({ ...settings, providers })
-    void settingsCommands.saveSettingsWithResult({ providers }).then((saved) => {
-      if (saved) return
-      logger.error('Provider order could not be saved.')
-      appStore.setSettings({ ...settings, providers: previous })
+    void settingsCommands.updateSettings((current) => {
+      const providers = [...current.providers]
+      const [moved] = providers.splice(fromIndex, 1)
+      if (!moved) return {}
+      providers.splice(toIndex, 0, moved)
+      return { providers }
     })
+  }
+
+  const handleRefresh = (): void => {
+    setRefreshing(true)
+    void desktop.requestUsageRefresh().finally(() => setRefreshing(false))
   }
 
   const normalizedQuery = query.trim().toLowerCase()
@@ -85,7 +87,13 @@ export const ProvidersSection = (): React.JSX.Element => {
     if (filter === 'enabled' && !provider.enabled) return false
     if (filter === 'oauth' && authKind !== 'oauth') return false
     if (filter === 'apiKey' && authKind !== 'apiKey') return false
-    if (normalizedQuery && !provider.name.toLowerCase().includes(normalizedQuery)) return false
+    if (
+      normalizedQuery &&
+      !provider.name.toLowerCase().includes(normalizedQuery) &&
+      !(provider.id ?? '').toLowerCase().includes(normalizedQuery)
+    ) {
+      return false
+    }
     return true
   })
 
@@ -104,7 +112,7 @@ export const ProvidersSection = (): React.JSX.Element => {
           <p>{t('settings.providersDescription')}</p>
         </div>
         <div className={styles.pageHeaderActions}>
-          <Button icon={<RefreshCw size={14} />} onClick={() => void desktop.requestUsageRefresh()}>
+          <Button icon={<RefreshCw size={14} />} loading={refreshing} onClick={handleRefresh}>
             {t('settings.refreshNow')}
           </Button>
         </div>
@@ -213,6 +221,11 @@ export const ProvidersSection = (): React.JSX.Element => {
               const iconKey = descriptor?.iconKey ?? null
               const isDragging = dragIndex === index
               const isDropTarget = dropIndex === index && dragIndex !== null && dragIndex !== index
+              const dropDirectionClass = isDropTarget
+                ? dragIndex > index
+                  ? styles.providerDropBefore
+                  : styles.providerDropAfter
+                : ''
               const showCapabilityRow = isOAuth || supportsWarmWindow
 
               return (
@@ -225,15 +238,24 @@ export const ProvidersSection = (): React.JSX.Element => {
                     canReorder ? styles.providerCardDraggable : '',
                     isDragging ? styles.providerDragging : '',
                     isDropTarget ? styles.providerDropTarget : '',
+                    dropDirectionClass,
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   onMouseDownCapture={(event) => {
-                    event.currentTarget.draggable =
-                      canReorder && !isInteractiveControl(event.target)
-                  }}
-                  onMouseUpCapture={(event) => {
-                    event.currentTarget.draggable = canReorder
+                    const card = event.currentTarget
+                    if (canReorder && isInteractiveControl(event.target)) {
+                      card.draggable = false
+                      window.addEventListener(
+                        'mouseup',
+                        () => {
+                          card.draggable = canReorder
+                        },
+                        { once: true },
+                      )
+                    } else {
+                      card.draggable = canReorder
+                    }
                   }}
                   onDragStart={(event) => {
                     if (!canReorder || isInteractiveControl(event.target)) {
@@ -323,7 +345,10 @@ export const ProvidersSection = (): React.JSX.Element => {
                               value={provider.apiKey ?? ''}
                               normalize={(value) => value.trim()}
                               onChange={(value) =>
-                                updateProvider({ ...provider, apiKey: value || null })
+                                updateProvider(provider.name, (current) => ({
+                                  ...current,
+                                  apiKey: value || null,
+                                }))
                               }
                             />
                           </div>
@@ -331,7 +356,9 @@ export const ProvidersSection = (): React.JSX.Element => {
                       <Switch
                         checked={provider.enabled}
                         ariaLabel={`${provider.name} ${t('providers.enabled')}`}
-                        onChange={(enabled) => updateProvider({ ...provider, enabled })}
+                        onChange={(enabled) =>
+                          updateProvider(provider.name, (current) => ({ ...current, enabled }))
+                        }
                       />
                     </div>
                   </div>
@@ -345,7 +372,10 @@ export const ProvidersSection = (): React.JSX.Element => {
                             checked={provider.refreshToken}
                             ariaLabel={`${provider.name} ${t('providers.refreshToken')}`}
                             onChange={(refreshToken) =>
-                              updateProvider({ ...provider, refreshToken })
+                              updateProvider(provider.name, (current) => ({
+                                ...current,
+                                refreshToken,
+                              }))
                             }
                           />
                         </div>
@@ -357,7 +387,10 @@ export const ProvidersSection = (): React.JSX.Element => {
                             checked={warmWindowEnabled}
                             ariaLabel={`${provider.name} ${t('providers.warmWindow')}`}
                             onChange={(startWindowAfterReset) =>
-                              updateProvider({ ...provider, startWindowAfterReset })
+                              updateProvider(provider.name, (current) => ({
+                                ...current,
+                                startWindowAfterReset,
+                              }))
                             }
                           />
                         </div>

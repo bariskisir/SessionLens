@@ -4,6 +4,7 @@ import {
   type PropsWithChildren,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react'
@@ -39,7 +40,7 @@ export const ThemeProvider = ({ children }: PropsWithChildren): React.JSX.Elemen
     return () => media.removeEventListener('change', handleChange)
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.setAttribute('theme-mode', theme)
     document.documentElement.style.colorScheme = theme
     void window.app.setTheme(theme).catch((error: unknown) => {
@@ -47,7 +48,7 @@ export const ThemeProvider = ({ children }: PropsWithChildren): React.JSX.Elemen
     })
   }, [theme])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.setAttribute('accent-color', accentColor)
   }, [accentColor])
 

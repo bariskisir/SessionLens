@@ -20,12 +20,16 @@
   text-align: center;
   white-space: normal;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition:
+    opacity 120ms ease,
+    visibility 120ms ease;
 }
 
 .tooltipWrap:hover > .bubble,
 .tooltipWrap:has(:focus-visible) > .bubble {
+  visibility: visible;
   opacity: 1;
 }
 
