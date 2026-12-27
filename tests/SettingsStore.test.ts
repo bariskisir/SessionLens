@@ -22,16 +22,19 @@ describe('SettingsStore', () => {
     const initial = await store.loadSettings()
     expect(initial.providers.find((provider) => provider.id === 'antigravity')?.enabled).toBe(true)
 
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       store.updateSettings({ theme: 'dark' }),
       store.updateSettings({ uiLanguage: 'tr' }),
+      store.updateSettings({ accentColor: 'purple' }),
     ])
     expect(a.theme).toBe('dark')
     expect(b.theme).toBe('dark')
     expect(b.uiLanguage).toBe('tr')
+    expect(c.accentColor).toBe('purple')
 
     const reloaded = await store.loadSettings()
     expect(reloaded.theme).toBe('dark')
     expect(reloaded.uiLanguage).toBe('tr')
+    expect(reloaded.accentColor).toBe('purple')
   })
 })

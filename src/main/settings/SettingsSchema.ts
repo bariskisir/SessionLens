@@ -1,5 +1,6 @@
 import { APP_NAME } from '@shared/appInfo'
 import {
+  ACCENT_COLORS,
   APP_LOCALES,
   ICON_LAYOUT_MODES,
   LOG_LEVELS,
@@ -75,6 +76,7 @@ const settingsFieldsSchema = z.object({
   settingsRevision: z.literal(4),
   uiLanguage: z.enum(APP_LOCALES),
   theme: z.enum(THEME_MODES),
+  accentColor: z.enum(ACCENT_COLORS),
   pageZoom: z.number().min(PAGE_ZOOM_LIMITS.min).max(PAGE_ZOOM_LIMITS.max),
   timeFormat: z.enum(TIME_FORMATS),
   startOnStartup: z.boolean(),

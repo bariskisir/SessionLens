@@ -24,6 +24,7 @@ const logger = createRendererLogger('ThemeProvider')
 
 export const ThemeProvider = ({ children }: PropsWithChildren): React.JSX.Element => {
   const configuredTheme = useAppSelector((state) => state.settings.theme)
+  const accentColor = useAppSelector((state) => state.settings.accentColor)
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(
     window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
   )
@@ -45,6 +46,10 @@ export const ThemeProvider = ({ children }: PropsWithChildren): React.JSX.Elemen
       logger.warn('Native title-bar theme could not be synchronized.', error)
     })
   }, [theme])
+
+  useEffect(() => {
+    document.body.setAttribute('accent-color', accentColor)
+  }, [accentColor])
 
   const value = useMemo(() => ({ theme, configuredTheme }), [theme, configuredTheme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

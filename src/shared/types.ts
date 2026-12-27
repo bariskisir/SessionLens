@@ -1,4 +1,5 @@
 import type {
+  ACCENT_COLORS,
   APP_LOCALES,
   ICON_LAYOUT_MODES,
   LOG_LEVELS,
@@ -11,6 +12,7 @@ import type {
 export type AppLocale = (typeof APP_LOCALES)[number]
 export type ThemeMode = (typeof THEME_MODES)[number]
 export type ResolvedTheme = Exclude<ThemeMode, 'system'>
+export type AccentColor = (typeof ACCENT_COLORS)[number]
 export type TimeFormat = (typeof TIME_FORMATS)[number]
 export type LogLevel = (typeof LOG_LEVELS)[number]
 export type IconLayoutMode = (typeof ICON_LAYOUT_MODES)[number]
@@ -85,6 +87,7 @@ export interface AppSettings {
   settingsRevision: 4
   uiLanguage: AppLocale
   theme: ThemeMode
+  accentColor: AccentColor
   pageZoom: number
   timeFormat: TimeFormat
   startOnStartup: boolean

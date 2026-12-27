@@ -262,6 +262,24 @@
   }
 }
 
+.rowWrap {
+  min-height: 58px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 0;
+
+  & + .row {
+    border-top: 1px solid var(--color-border-soft);
+  }
+}
+
+.row + .rowWrap {
+  border-top: 1px solid var(--color-border-soft);
+}
+
 .rowDisabled {
   opacity: 0.55;
 }
@@ -277,6 +295,56 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.swatchControl {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.colorSwatches {
+  margin: 0;
+  padding: 4px 2px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  max-width: 100%;
+}
+
+.colorSwatch {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-primary);
+  }
+
+  &:hover {
+    transform: scale(1.12);
+  }
+}
+
+.colorSwatchSelected {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--swatch-ring);
 }
 
 .stepper {

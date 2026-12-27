@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   settingsRevision: 4,
   uiLanguage: 'en',
   theme: 'system',
+  accentColor: 'default',
   pageZoom: PAGE_ZOOM_LIMITS.default,
   timeFormat: '24-hour',
   startOnStartup: true,

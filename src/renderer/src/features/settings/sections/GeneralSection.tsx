@@ -1,6 +1,7 @@
-import { APP_LOCALES, PAGE_ZOOM_LIMITS, TIME_FORMATS } from '@shared/constants'
-import type { AppLocale, ThemeMode, TimeFormat } from '@shared/types'
-import { Minus, Monitor, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
+import { ACCENT_COLORS, APP_LOCALES, PAGE_ZOOM_LIMITS, TIME_FORMATS } from '@shared/constants'
+import type { AccentColor, AppLocale, ThemeMode, TimeFormat } from '@shared/types'
+import { Check, Minus, Monitor, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -10,6 +11,47 @@ import { SegmentedControl } from '@renderer/ui/SegmentedControl'
 import { SelectField } from '@renderer/ui/SelectField'
 import { Switch } from '@renderer/ui/Switch'
 import styles from '../SettingsPage.module.css'
+
+const ACCENT_SWATCH_COLORS: Record<AccentColor, string> = {
+  default: '#00b96b',
+  orange: '#e95420',
+  bark: '#787859',
+  sage: '#657b69',
+  olive: '#4b8501',
+  viridian: '#03875b',
+  'prussian-green': '#308280',
+  blue: '#0073e5',
+  purple: '#8b5cf6',
+  magenta: '#b34cb3',
+  red: '#da3450',
+}
+
+const ACCENT_LABEL_KEYS: Record<
+  AccentColor,
+  | 'settings.accentColors.default'
+  | 'settings.accentColors.orange'
+  | 'settings.accentColors.bark'
+  | 'settings.accentColors.sage'
+  | 'settings.accentColors.olive'
+  | 'settings.accentColors.viridian'
+  | 'settings.accentColors.prussianGreen'
+  | 'settings.accentColors.blue'
+  | 'settings.accentColors.purple'
+  | 'settings.accentColors.magenta'
+  | 'settings.accentColors.red'
+> = {
+  default: 'settings.accentColors.default',
+  orange: 'settings.accentColors.orange',
+  bark: 'settings.accentColors.bark',
+  sage: 'settings.accentColors.sage',
+  olive: 'settings.accentColors.olive',
+  viridian: 'settings.accentColors.viridian',
+  'prussian-green': 'settings.accentColors.prussianGreen',
+  blue: 'settings.accentColors.blue',
+  purple: 'settings.accentColors.purple',
+  magenta: 'settings.accentColors.magenta',
+  red: 'settings.accentColors.red',
+}
 
 export const GeneralSection = (): React.JSX.Element => {
   const settings = useAppSelector((state) => state.settings)
@@ -77,6 +119,35 @@ export const GeneralSection = (): React.JSX.Element => {
                 ]}
                 onChange={(theme) => void settingsCommands.saveSettings({ theme })}
               />
+            </div>
+          </div>
+          <div className={styles.rowWrap}>
+            <SettingLabel
+              title={t('settings.accentColor')}
+              description={t('settings.accentColorDescription')}
+            />
+            <div className={styles.swatchControl}>
+              <fieldset aria-label={t('settings.accentColor')} className={styles.colorSwatches}>
+                {ACCENT_COLORS.map((color) => {
+                  const selected = settings.accentColor === color
+                  const hex = ACCENT_SWATCH_COLORS[color]
+                  const label = t(ACCENT_LABEL_KEYS[color])
+                  return (
+                    <Tooltip key={color} title={label}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={label}
+                        className={`${styles.colorSwatch} ${selected ? styles.colorSwatchSelected : ''}`}
+                        style={{ backgroundColor: hex, '--swatch-ring': hex } as CSSProperties}
+                        onClick={() => void settingsCommands.saveSettings({ accentColor: color })}
+                      >
+                        {selected && <Check size={12} strokeWidth={2.75} />}
+                      </button>
+                    </Tooltip>
+                  )
+                })}
+              </fieldset>
             </div>
           </div>
           <div className={styles.row}>

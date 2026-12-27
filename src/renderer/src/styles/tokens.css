@@ -76,3 +76,183 @@ body[theme-mode='light'] {
     0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12),
     0 9px 28px 8px rgba(0, 0, 0, 0.05);
 }
+
+body[theme-mode='dark'][accent-color='orange'] {
+  --color-primary: #f26b3a;
+  --color-primary-btn: #d94814;
+  --color-primary-hover: #c23e10;
+  --color-primary-soft: rgba(242, 107, 58, 0.45);
+  --color-primary-mute: rgba(242, 107, 58, 0.16);
+  --color-select-option-selected: rgba(242, 107, 58, 0.2);
+}
+
+body[theme-mode='light'][accent-color='orange'] {
+  --color-primary: #d94814;
+  --color-primary-btn: #d94814;
+  --color-primary-hover: #be3b0d;
+  --color-primary-soft: rgba(217, 72, 20, 0.42);
+  --color-primary-mute: rgba(217, 72, 20, 0.12);
+  --color-select-option-selected: rgba(217, 72, 20, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='bark'] {
+  --color-primary: #a4a482;
+  --color-primary-btn: #6c6c4f;
+  --color-primary-hover: #5d5d43;
+  --color-primary-soft: rgba(164, 164, 130, 0.45);
+  --color-primary-mute: rgba(164, 164, 130, 0.16);
+  --color-select-option-selected: rgba(164, 164, 130, 0.2);
+}
+
+body[theme-mode='light'][accent-color='bark'] {
+  --color-primary: #626247;
+  --color-primary-btn: #626247;
+  --color-primary-hover: #52523a;
+  --color-primary-soft: rgba(98, 98, 71, 0.42);
+  --color-primary-mute: rgba(98, 98, 71, 0.12);
+  --color-select-option-selected: rgba(98, 98, 71, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='sage'] {
+  --color-primary: #84a189;
+  --color-primary-btn: #576d5b;
+  --color-primary-hover: #495d4d;
+  --color-primary-soft: rgba(132, 161, 137, 0.45);
+  --color-primary-mute: rgba(132, 161, 137, 0.16);
+  --color-select-option-selected: rgba(132, 161, 137, 0.2);
+}
+
+body[theme-mode='light'][accent-color='sage'] {
+  --color-primary: #4f6654;
+  --color-primary-btn: #4f6654;
+  --color-primary-hover: #415545;
+  --color-primary-soft: rgba(79, 102, 84, 0.42);
+  --color-primary-mute: rgba(79, 102, 84, 0.12);
+  --color-select-option-selected: rgba(79, 102, 84, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='olive'] {
+  --color-primary: #76b822;
+  --color-primary-btn: #477d02;
+  --color-primary-hover: #3b6901;
+  --color-primary-soft: rgba(118, 184, 34, 0.45);
+  --color-primary-mute: rgba(118, 184, 34, 0.16);
+  --color-select-option-selected: rgba(118, 184, 34, 0.2);
+}
+
+body[theme-mode='light'][accent-color='olive'] {
+  --color-primary: #427501;
+  --color-primary-btn: #427501;
+  --color-primary-hover: #355f01;
+  --color-primary-soft: rgba(66, 117, 1, 0.42);
+  --color-primary-mute: rgba(66, 117, 1, 0.12);
+  --color-select-option-selected: rgba(66, 117, 1, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='viridian'] {
+  --color-primary: #1db07e;
+  --color-primary-btn: #057a52;
+  --color-primary-hover: #046644;
+  --color-primary-soft: rgba(29, 176, 126, 0.45);
+  --color-primary-mute: rgba(29, 176, 126, 0.16);
+  --color-select-option-selected: rgba(29, 176, 126, 0.2);
+}
+
+body[theme-mode='light'][accent-color='viridian'] {
+  --color-primary: #04734d;
+  --color-primary-btn: #04734d;
+  --color-primary-hover: #035e3e;
+  --color-primary-soft: rgba(4, 115, 77, 0.42);
+  --color-primary-mute: rgba(4, 115, 77, 0.12);
+  --color-select-option-selected: rgba(4, 115, 77, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='prussian-green'] {
+  --color-primary: #45a6a3;
+  --color-primary-btn: #297472;
+  --color-primary-hover: #21615f;
+  --color-primary-soft: rgba(69, 166, 163, 0.45);
+  --color-primary-mute: rgba(69, 166, 163, 0.16);
+  --color-select-option-selected: rgba(69, 166, 163, 0.2);
+}
+
+body[theme-mode='light'][accent-color='prussian-green'] {
+  --color-primary: #246b69;
+  --color-primary-btn: #246b69;
+  --color-primary-hover: #1c5755;
+  --color-primary-soft: rgba(36, 107, 105, 0.42);
+  --color-primary-mute: rgba(36, 107, 105, 0.12);
+  --color-select-option-selected: rgba(36, 107, 105, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='blue'] {
+  --color-primary: #3b9cff;
+  --color-primary-btn: #0068d1;
+  --color-primary-hover: #0058b3;
+  --color-primary-soft: rgba(59, 156, 255, 0.45);
+  --color-primary-mute: rgba(59, 156, 255, 0.16);
+  --color-select-option-selected: rgba(59, 156, 255, 0.2);
+}
+
+body[theme-mode='light'][accent-color='blue'] {
+  --color-primary: #0066cc;
+  --color-primary-btn: #0066cc;
+  --color-primary-hover: #0052a3;
+  --color-primary-soft: rgba(0, 102, 204, 0.42);
+  --color-primary-mute: rgba(0, 102, 204, 0.12);
+  --color-select-option-selected: rgba(0, 102, 204, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='purple'] {
+  --color-primary: #a78bfa;
+  --color-primary-btn: #7c3aed;
+  --color-primary-hover: #6d28d9;
+  --color-primary-soft: rgba(167, 139, 250, 0.45);
+  --color-primary-mute: rgba(167, 139, 250, 0.16);
+  --color-select-option-selected: rgba(167, 139, 250, 0.2);
+}
+
+body[theme-mode='light'][accent-color='purple'] {
+  --color-primary: #7c3aed;
+  --color-primary-btn: #7c3aed;
+  --color-primary-hover: #6d28d9;
+  --color-primary-soft: rgba(124, 58, 237, 0.42);
+  --color-primary-mute: rgba(124, 58, 237, 0.12);
+  --color-select-option-selected: rgba(124, 58, 237, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='magenta'] {
+  --color-primary: #d16fd1;
+  --color-primary-btn: #a33ea3;
+  --color-primary-hover: #8c328c;
+  --color-primary-soft: rgba(209, 111, 209, 0.45);
+  --color-primary-mute: rgba(209, 111, 209, 0.16);
+  --color-select-option-selected: rgba(209, 111, 209, 0.2);
+}
+
+body[theme-mode='light'][accent-color='magenta'] {
+  --color-primary: #993899;
+  --color-primary-btn: #993899;
+  --color-primary-hover: #802c80;
+  --color-primary-soft: rgba(153, 56, 153, 0.42);
+  --color-primary-mute: rgba(153, 56, 153, 0.12);
+  --color-select-option-selected: rgba(153, 56, 153, 0.11);
+}
+
+body[theme-mode='dark'][accent-color='red'] {
+  --color-primary: #f05670;
+  --color-primary-btn: #c82944;
+  --color-primary-hover: #ad2038;
+  --color-primary-soft: rgba(240, 86, 112, 0.45);
+  --color-primary-mute: rgba(240, 86, 112, 0.16);
+  --color-select-option-selected: rgba(240, 86, 112, 0.2);
+}
+
+body[theme-mode='light'][accent-color='red'] {
+  --color-primary: #c42742;
+  --color-primary-btn: #c42742;
+  --color-primary-hover: #a61f36;
+  --color-primary-soft: rgba(196, 39, 66, 0.42);
+  --color-primary-mute: rgba(196, 39, 66, 0.12);
+  --color-select-option-selected: rgba(196, 39, 66, 0.11);
+}
