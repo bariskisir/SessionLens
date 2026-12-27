@@ -7,7 +7,7 @@ export type TooltipSide = 'above' | 'below'
 
 const TOOLTIP_MARGIN = 8
 const TOOLTIP_MEASURE_TIMEOUT_MS = 3_000
-export const DEFAULT_TOOLTIP_IDLE_DESTROY_MS = 15_000
+export const DEFAULT_TOOLTIP_IDLE_DESTROY_MS = 0
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
@@ -34,6 +34,16 @@ export class TooltipWindow {
   private window: BrowserWindow | null = null
   private loadPromise: Promise<BrowserWindow | null> | null = null
   private idleDestroyTimer: ReturnType<typeof setTimeout> | null = null
+  private cachedRender: {
+    window: BrowserWindow
+    payload: string
+    size: { width: number; height: number }
+  } | null = null
+  private inFlightRender: {
+    window: BrowserWindow
+    payload: string
+    sequence: number
+  } | null = null
   private data: { cards: TooltipCard[]; scale: number; theme: ResolvedTheme }
   private active = false
   private renderSequence = 0
@@ -53,7 +63,11 @@ export class TooltipWindow {
   public preload(): void {
     if (this.disposed) return
     this.clearIdleDestroyTimer()
-    void this.ensureWindow()
+    void this.ensureWindow().then((window) => {
+      if (window && !window.isDestroyed() && !this.disposed && this.hasVisibleCards()) {
+        void this.syncContent()
+      }
+    })
   }
 
   public hasVisibleCards(): boolean {
@@ -67,33 +81,34 @@ export class TooltipWindow {
   public updateData(cards: TooltipCard[], scale: number): void {
     this.data = { ...this.data, cards, scale }
     if (!this.hasVisibleCards()) {
+      this.cachedRender = null
       this.hide()
       return
     }
-    if (this.active || this.isVisible()) {
-      void this.renderAndShow()
+    if (this.active || this.isVisible() || this.hasLiveWindow()) {
+      void this.syncContent()
     }
   }
 
   public updateScale(scale: number): void {
     this.data = { ...this.data, scale }
-    if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
-      void this.renderAndShow()
+    if ((this.active || this.isVisible() || this.hasLiveWindow()) && this.hasVisibleCards()) {
+      void this.syncContent()
     }
   }
 
   public updateSide(side: TooltipSide): void {
     this.side = side
     if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
-      void this.renderAndShow()
+      void this.syncContent()
     }
   }
 
   public updateTheme(theme: ResolvedTheme): void {
     if (this.data.theme === theme) return
     this.data = { ...this.data, theme }
-    if ((this.active || this.isVisible()) && this.hasVisibleCards()) {
-      void this.renderAndShow()
+    if ((this.active || this.isVisible() || this.hasLiveWindow()) && this.hasVisibleCards()) {
+      void this.syncContent()
     }
   }
 
@@ -105,7 +120,33 @@ export class TooltipWindow {
       this.raiseWindow()
       return
     }
-    void this.renderAndShow()
+    const window = this.window
+    if (window && !window.isDestroyed() && !this.loadPromise) {
+      const context = this.resolveDisplayContext()
+      const payload = this.buildPayload(context.maxWidth, context.maxHeight)
+      if (
+        this.cachedRender &&
+        this.cachedRender.window === window &&
+        this.cachedRender.payload === payload
+      ) {
+        this.renderSequence += 1
+        try {
+          this.placeAndPresent(window, this.cachedRender.size, context)
+          return
+        } catch (error) {
+          this.logger.warn('TooltipWindow', 'Tray tooltip popup could not be shown.', error)
+          this.invalidateWindow(window)
+        }
+      } else if (
+        this.inFlightRender &&
+        this.inFlightRender.window === window &&
+        this.inFlightRender.payload === payload &&
+        this.inFlightRender.sequence === this.renderSequence
+      ) {
+        return
+      }
+    }
+    void this.syncContent()
   }
 
   public hide(): void {
@@ -113,7 +154,6 @@ export class TooltipWindow {
     this.renderSequence += 1
     if (this.window && !this.window.isDestroyed()) {
       this.window.hide()
-      this.window.webContents.setBackgroundThrottling(true)
       this.scheduleIdleDestroy()
     }
   }
@@ -133,6 +173,14 @@ export class TooltipWindow {
     this.destroyWindow()
   }
 
+  private hasLiveWindow(): boolean {
+    return Boolean(this.loadPromise || (this.window && !this.window.isDestroyed()))
+  }
+
+  private buildPayload(maxWidth: number, maxHeight: number): string {
+    return JSON.stringify({ ...this.data, maxWidth, maxHeight })
+  }
+
   private raiseWindow(): void {
     const window = this.window
     if (!window || window.isDestroyed()) return
@@ -141,30 +189,41 @@ export class TooltipWindow {
     window.moveTop()
   }
 
-  private async renderAndShow(): Promise<void> {
-    if (this.disposed || !this.active || !this.hasVisibleCards()) return
+  private async syncContent(): Promise<void> {
+    if (this.disposed || !this.hasVisibleCards()) return
     const sequence = ++this.renderSequence
     const window = await this.ensureWindow()
     if (!window || window.isDestroyed()) return
-    if (this.disposed || !this.active || sequence !== this.renderSequence) return
+    if (this.disposed || sequence !== this.renderSequence) return
 
     const context = this.resolveDisplayContext()
-    window.webContents.setBackgroundThrottling(false)
+    const payload = this.buildPayload(context.maxWidth, context.maxHeight)
     let size: { width: number; height: number }
-    try {
-      size = await this.measure(window, context.maxWidth, context.maxHeight)
-    } catch (error) {
-      this.logger.warn('TooltipWindow', 'Tray tooltip content could not be rendered.', error)
-      this.invalidateWindow(window)
-      return
+    if (
+      this.cachedRender &&
+      this.cachedRender.window === window &&
+      this.cachedRender.payload === payload
+    ) {
+      size = this.cachedRender.size
+    } else {
+      const currentInFlight = { window, payload, sequence }
+      this.inFlightRender = currentInFlight
+      try {
+        size = await this.measure(window, payload)
+      } catch (error) {
+        if (this.inFlightRender === currentInFlight) this.inFlightRender = null
+        this.logger.warn('TooltipWindow', 'Tray tooltip content could not be rendered.', error)
+        this.invalidateWindow(window)
+        return
+      }
+      if (this.inFlightRender === currentInFlight) this.inFlightRender = null
+      if (this.window !== window || window.isDestroyed()) return
+      this.cachedRender = { window, payload, size }
     }
 
-    if (this.window !== window || window.isDestroyed()) return
-    if (this.disposed || !this.active || sequence !== this.renderSequence) {
-      if (!this.active && !window.isVisible()) {
-        window.webContents.setBackgroundThrottling(true)
-        this.scheduleIdleDestroy()
-      }
+    if (this.disposed || sequence !== this.renderSequence) return
+    if (!this.active) {
+      if (!window.isVisible()) this.scheduleIdleDestroy()
       return
     }
 
@@ -225,14 +284,13 @@ export class TooltipWindow {
         spellcheck: false,
         webgl: false,
         enableWebSQL: false,
-        v8CacheOptions: 'none',
-        backgroundThrottling: true,
+        backgroundThrottling: false,
         devTools: false,
       },
     })
     window.setAlwaysOnTop(true, 'pop-up-menu')
     window.setIgnoreMouseEvents(true)
-    window.webContents.setBackgroundThrottling(true)
+    window.webContents.setBackgroundThrottling(false)
     window.webContents.on('render-process-gone', () => this.invalidateWindow(window))
     this.window = window
     return window
@@ -262,10 +320,8 @@ export class TooltipWindow {
 
   private async measure(
     window: BrowserWindow,
-    maxWidth: number,
-    maxHeight: number,
+    payload: string,
   ): Promise<{ width: number; height: number }> {
-    const payload = JSON.stringify({ ...this.data, maxWidth, maxHeight })
     const measured = (await withTimeout(
       window.webContents.executeJavaScript(
         `(()=>{try{window.setTooltip(${payload})}catch(e){return{error:String(e)}}const p=document.querySelector('.panel');if(!p)return{error:'no panel'};const r=p.getBoundingClientRect();return{width:Math.ceil(r.width),height:Math.ceil(r.height)}})()`,
@@ -348,6 +404,8 @@ export class TooltipWindow {
     const window = this.window
     this.window = null
     this.loadPromise = null
+    this.cachedRender = null
+    this.inFlightRender = null
     if (window && !window.isDestroyed()) window.destroy()
   }
 }

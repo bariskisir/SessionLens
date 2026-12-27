@@ -1,6 +1,6 @@
 {
   "name": "session-lens",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Session Lens desktop application",
   "main": "./out/main/index.js",
   "author": "bariskisir",
@@ -28,24 +28,34 @@
     "release": "npm run package:win && npm run package:linux"
   },
   "dependencies": {
-    "koffi": "3.5.0"
+    "koffi": "3.5.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "electron": "43.8.7",
-    "electron-builder": "26.18.0",
-    "lucide-react": "^1.58.0",
-    "prettier": "3.9.10",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
+    "lucide-react": "^1.96.0",
+    "prettier": "3.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
-    "vite": "^8.3.4",
-    "vite-plugin-electron": "^1.1.2",
-    "vitest": "5.1.0"
+    "typescript": "7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-electron": "^1.2.0",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.2.2",
+    "app-builder-lib": {
+      "minimatch": "^11.0.28",
+      "semver": "^7.8.6"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.28"
+    }
   },
   "engines": {
     "node": ">=24.0.0"
@@ -108,5 +118,9 @@
       "category": "Utility",
       "artifactName": "session-lens-${version}-linux-${arch}.${ext}"
     }
+  },
+  "allowScripts": {
+    "koffi@3.5.1": true,
+    "electron-winstaller": false
   }
 }

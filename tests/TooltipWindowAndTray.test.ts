@@ -181,7 +181,7 @@ describe('resolveTooltipSide and resolveTooltipTheme', () => {
 })
 
 describe('TrayManager and live TooltipWindow refresh', () => {
-  it('live-updates an already visible tooltip when new usage data arrives on refresh', async () => {
+  it('preloads and pre-renders tooltip for instant hover display and live-updates while visible', async () => {
     const mainWindow = new mocks.MockBrowserWindow() as unknown as BrowserWindow
     const manager = new TrayManager(
       mainWindow,
@@ -196,22 +196,25 @@ describe('TrayManager and live TooltipWindow refresh', () => {
 
     const tray = mocks.state.createdTrays[0]
     expect(tray).toBeDefined()
-    expect(mocks.state.createdWindows).toHaveLength(1)
+    expect(mocks.state.createdWindows).toHaveLength(2)
     if (!tray) return
-
-    manager.setTooltip([sampleCard(25)], 110)
-    tray.emit('mouse-enter')
-    await flushAsync()
 
     const tooltip = mocks.state.createdWindows[1]
     expect(tooltip).toBeDefined()
     if (!tooltip) return
 
-    expect(tooltip.isVisible()).toBe(true)
+    manager.setTooltip([sampleCard(25)], 110)
+    await flushAsync()
+
+    expect(tooltip.isVisible()).toBe(false)
     expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
     expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"percent":25')
     expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"maxWidth":1904')
     expect(tooltip.webContents.executeJavaScript.mock.calls[0]?.[0]).toContain('"maxHeight":1024')
+
+    tray.emit('mouse-enter')
+    expect(tooltip.isVisible()).toBe(true)
+    expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
 
     tooltip.webContents.executeJavaScript.mockResolvedValueOnce({ width: 310, height: 190 })
     manager.setTooltip([sampleCard(68)], 110)
@@ -231,17 +234,44 @@ describe('TrayManager and live TooltipWindow refresh', () => {
 
     tray.emit('mouse-leave')
     expect(tooltip.isVisible()).toBe(false)
-    expect(tooltip.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
+    expect(tooltip.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(false)
 
     manager.setTooltip([sampleCard(75)], 130)
     await flushAsync()
-    expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(3)
+    expect(tooltip.isVisible()).toBe(false)
+    expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(4)
+    expect(tooltip.webContents.executeJavaScript.mock.calls[3]?.[0]).toContain('"percent":75')
+
+    tray.emit('mouse-enter')
+    expect(tooltip.isVisible()).toBe(true)
+    expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(4)
     manager.dispose()
   })
 
-  it('destroys hidden tooltip window after idle timeout and recreates it on next hover', async () => {
+  it('keeps hidden tooltip window resident by default and supports optional idle destroy timeout', async () => {
     vi.useFakeTimers()
     try {
+      const residentTooltip = new TooltipWindow(
+        'above',
+        () => ({ x: 1800, y: 1040, width: 24, height: 24 }),
+        createLogger(),
+        'dark',
+      )
+      residentTooltip.preload()
+      residentTooltip.updateData([sampleCard(20)], 100)
+      await vi.advanceTimersByTimeAsync(0)
+      const residentWindow = mocks.state.createdWindows[0]
+      expect(residentWindow).toBeDefined()
+      expect(residentWindow?.isVisible()).toBe(false)
+
+      residentTooltip.show()
+      expect(residentWindow?.isVisible()).toBe(true)
+      residentTooltip.hide()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(residentWindow?.isDestroyed()).toBe(false)
+      residentTooltip.dispose()
+      expect(residentWindow?.isDestroyed()).toBe(true)
+
       const onIdleDestroyed = vi.fn()
       const tooltip = new TooltipWindow(
         'above',
@@ -252,11 +282,11 @@ describe('TrayManager and live TooltipWindow refresh', () => {
         onIdleDestroyed,
       )
       tooltip.updateData([sampleCard(30)], 100)
-      expect(mocks.state.createdWindows).toHaveLength(0)
+      expect(mocks.state.createdWindows).toHaveLength(1)
 
       tooltip.show()
       await vi.advanceTimersByTimeAsync(0)
-      const firstWindow = mocks.state.createdWindows[0]
+      const firstWindow = mocks.state.createdWindows[1]
       expect(firstWindow).toBeDefined()
       expect(firstWindow?.isVisible()).toBe(true)
 
@@ -274,7 +304,7 @@ describe('TrayManager and live TooltipWindow refresh', () => {
 
       tooltip.show()
       await vi.advanceTimersByTimeAsync(0)
-      const secondWindow = mocks.state.createdWindows[1]
+      const secondWindow = mocks.state.createdWindows[2]
       expect(secondWindow).toBeDefined()
       expect(secondWindow?.isVisible()).toBe(true)
 
