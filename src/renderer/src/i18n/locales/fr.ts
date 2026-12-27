@@ -12,6 +12,8 @@ const fr = {
   },
   nav: {
     settings: 'Paramètres',
+    hideSidebar: 'Masquer la barre latérale',
+    showSidebar: 'Afficher la barre latérale',
   },
   windowControls: {
     minimize: 'Réduire',

@@ -58,10 +58,17 @@ describe('AppStore', () => {
     store.setSettingsSection('system')
     expect(store.getState().settingsSection).toBe('system')
 
+    expect(store.getState().settingsSidebarCollapsed).toBe(false)
+    store.setSettingsSidebarCollapsed(true)
+    store.setSettingsSidebarCollapsed(true)
+    expect(store.getState().settingsSidebarCollapsed).toBe(true)
+    store.setSettingsSidebarCollapsed(false)
+    expect(store.getState().settingsSidebarCollapsed).toBe(false)
+
     store.setUpdateState({ state: 'checking' })
     expect(store.getState().update.state).toBe('checking')
 
-    expect(listener).toHaveBeenCalledTimes(4)
+    expect(listener).toHaveBeenCalledTimes(6)
     unsubscribe()
   })
 })

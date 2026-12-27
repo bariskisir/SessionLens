@@ -1,8 +1,18 @@
-import { Bell, Info, LayoutPanelTop, Server, Settings2, SlidersHorizontal } from 'lucide-react'
+import {
+  Bell,
+  Info,
+  LayoutPanelTop,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Server,
+  Settings2,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { appStore, type SettingsSection } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
+import { Tooltip } from '@renderer/ui/Feedback'
 import styles from './SettingsPage.module.css'
 import { AboutSection } from './sections/AboutSection'
 import { GeneralSection } from './sections/GeneralSection'
@@ -30,6 +40,7 @@ interface NavItem {
 
 export const SettingsPage = (): React.JSX.Element => {
   const section = useAppSelector((state) => state.settingsSection)
+  const sidebarCollapsed = useAppSelector((state) => state.settingsSidebarCollapsed)
   const providers = useAppSelector((state) => state.settings.providers)
   const update = useAppSelector((state) => state.update)
   const version = useAppSelector((state) => state.version)
@@ -69,38 +80,82 @@ export const SettingsPage = (): React.JSX.Element => {
 
   const renderNavItem = (item: NavItem): React.JSX.Element => {
     const active = section === item.key
-    return (
+    const button = (
       <button
         type="button"
         key={item.key}
         aria-current={active ? 'page' : undefined}
-        className={`${styles.navItem} ${active ? styles.navItemActive : ''}`}
+        aria-label={item.label}
+        className={`${styles.navItem} ${active ? styles.navItemActive : ''} ${
+          sidebarCollapsed ? styles.navItemCollapsed : ''
+        }`}
         onClick={() => appStore.setSettingsSection(item.key)}
       >
         <span className={styles.navIcon}>{item.icon}</span>
-        <span className={styles.navLabel}>{item.label}</span>
-        {item.badge !== undefined && <span className={styles.navBadge}>{item.badge}</span>}
-        {item.dot && <span className={styles.navDot} aria-hidden="true" />}
+        {!sidebarCollapsed && <span className={styles.navLabel}>{item.label}</span>}
+        {!sidebarCollapsed && item.badge !== undefined && (
+          <span className={styles.navBadge}>{item.badge}</span>
+        )}
+        {item.dot && (
+          <span
+            className={`${styles.navDot} ${sidebarCollapsed ? styles.navDotCompact : ''}`}
+            aria-hidden="true"
+          />
+        )}
       </button>
     )
+
+    if (sidebarCollapsed) {
+      return (
+        <Tooltip key={item.key} placement="right" title={item.label}>
+          {button}
+        </Tooltip>
+      )
+    }
+    return button
   }
 
   return (
     <main className={styles.shell}>
-      <aside className={styles.sidebar} aria-label={t('settings.title')}>
+      <aside
+        className={`${styles.sidebar} ${sidebarCollapsed ? styles.sidebarCollapsed : ''}`}
+        aria-label={t('settings.title')}
+      >
         <nav className={styles.navGroups}>
           <div className={styles.navGroup}>{primaryItems.map(renderNavItem)}</div>
           <hr className={styles.navDivider} />
           <div className={styles.navGroup}>{secondaryItems.map(renderNavItem)}</div>
         </nav>
-        <button
-          type="button"
-          className={styles.sidebarFooter}
-          onClick={() => appStore.setSettingsSection('about')}
+        <div
+          className={`${styles.sidebarFooterRow} ${
+            sidebarCollapsed ? styles.sidebarFooterCollapsed : ''
+          }`}
         >
-          <span>{t('app.name')}</span>
-          <span className={styles.sidebarVersion}>v{version}</span>
-        </button>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              className={styles.sidebarFooter}
+              onClick={() => appStore.setSettingsSection('about')}
+            >
+              <span>{t('app.name')}</span>
+              <span className={styles.sidebarVersion}>v{version}</span>
+            </button>
+          )}
+          <Tooltip
+            placement={sidebarCollapsed ? 'right' : 'top'}
+            title={t(sidebarCollapsed ? 'nav.showSidebar' : 'nav.hideSidebar')}
+          >
+            <button
+              type="button"
+              className={styles.sidebarCollapseButton}
+              aria-label={t(sidebarCollapsed ? 'nav.showSidebar' : 'nav.hideSidebar')}
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => appStore.setSettingsSidebarCollapsed(!sidebarCollapsed)}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+          </Tooltip>
+        </div>
       </aside>
       <div ref={viewportRef} className={styles.viewport}>
         <div className={styles.content}>

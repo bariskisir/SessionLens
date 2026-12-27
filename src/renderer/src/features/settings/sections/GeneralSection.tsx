@@ -13,7 +13,7 @@ import { Switch } from '@renderer/ui/Switch'
 import styles from '../SettingsPage.module.css'
 
 const ACCENT_SWATCH_COLORS: Record<AccentColor, string> = {
-  default: '#00b96b',
+  default: '#5f57e6',
   orange: '#e95420',
   bark: '#787859',
   sage: '#657b69',

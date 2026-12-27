@@ -12,6 +12,8 @@ const de = {
   },
   nav: {
     settings: 'Einstellungen',
+    hideSidebar: 'Seitenleiste ausblenden',
+    showSidebar: 'Seitenleiste anzeigen',
   },
   windowControls: {
     minimize: 'Minimieren',

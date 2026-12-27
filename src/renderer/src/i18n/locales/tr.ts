@@ -12,6 +12,8 @@ const tr = {
   },
   nav: {
     settings: 'Ayarlar',
+    hideSidebar: 'Kenar çubuğunu gizle',
+    showSidebar: 'Kenar çubuğunu göster',
   },
   windowControls: {
     minimize: 'Simge durumuna küçült',

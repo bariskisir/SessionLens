@@ -12,6 +12,8 @@ const ru = {
   },
   nav: {
     settings: 'Настройки',
+    hideSidebar: 'Скрыть боковую панель',
+    showSidebar: 'Показать боковую панель',
   },
   windowControls: {
     minimize: 'Свернуть',

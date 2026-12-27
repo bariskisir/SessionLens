@@ -12,6 +12,8 @@ const ja = {
   },
   nav: {
     settings: '設定',
+    hideSidebar: 'サイドバーを非表示',
+    showSidebar: 'サイドバーを表示',
   },
   windowControls: {
     minimize: '最小化',

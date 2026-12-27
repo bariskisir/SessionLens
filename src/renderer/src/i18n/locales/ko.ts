@@ -12,6 +12,8 @@ const ko = {
   },
   nav: {
     settings: '설정',
+    hideSidebar: '사이드바 숨기기',
+    showSidebar: '사이드바 표시',
   },
   windowControls: {
     minimize: '최소화',

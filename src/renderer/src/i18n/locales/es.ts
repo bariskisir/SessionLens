@@ -12,6 +12,8 @@ const es = {
   },
   nav: {
     settings: 'Ajustes',
+    hideSidebar: 'Ocultar barra lateral',
+    showSidebar: 'Mostrar barra lateral',
   },
   windowControls: {
     minimize: 'Minimizar',

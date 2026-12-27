@@ -12,6 +12,8 @@ const zh = {
   },
   nav: {
     settings: '设置',
+    hideSidebar: '隐藏侧边栏',
+    showSidebar: '显示侧边栏',
   },
   windowControls: {
     minimize: '最小化',

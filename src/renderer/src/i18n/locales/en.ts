@@ -12,6 +12,8 @@ const en = {
   },
   nav: {
     settings: 'Settings',
+    hideSidebar: 'Hide sidebar',
+    showSidebar: 'Show sidebar',
   },
   windowControls: {
     minimize: 'Minimize',

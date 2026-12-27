@@ -12,6 +12,7 @@ export type SettingsSection =
 export interface AppState {
   initialized: boolean
   settingsSection: SettingsSection
+  settingsSidebarCollapsed: boolean
   settings: AppSettings
   platform: DesktopPlatform
   version: string
@@ -22,6 +23,7 @@ export interface AppState {
 export const createInitialAppState = (): AppState => ({
   initialized: false,
   settingsSection: 'general',
+  settingsSidebarCollapsed: false,
   settings: structuredClone(DEFAULT_SETTINGS),
   platform: 'win32',
   version: '0.0.0',
@@ -59,6 +61,11 @@ export class AppStore {
   public setSettingsSection(section: SettingsSection): void {
     if (this.state.settingsSection === section) return
     this.update({ ...this.state, settingsSection: section })
+  }
+
+  public setSettingsSidebarCollapsed(settingsSidebarCollapsed: boolean): void {
+    if (this.state.settingsSidebarCollapsed === settingsSidebarCollapsed) return
+    this.update({ ...this.state, settingsSidebarCollapsed })
   }
 
   public setSettings(settings: AppSettings): void {
