@@ -2,9 +2,8 @@ import { APP_AUTHOR_URL } from '@shared/appInfo'
 import { LOG_LEVELS } from '@shared/constants'
 import { IpcChannel } from '@shared/ipc'
 import { PROVIDER_CATALOG } from '@shared/providers'
-import type { UpdateStateEvent } from '@shared/types'
+import type { LogLevel, RendererLogEntry, UpdateStateEvent } from '@shared/types'
 import { app, type BrowserWindow, ipcMain, shell, type WebContents } from 'electron'
-import { z } from 'zod'
 import { configureStartOnLogin } from '../app/Startup'
 import type { Logger } from '../logging/Logger'
 import { settingsPatchSchema } from '../settings/SettingsSchema'
@@ -13,12 +12,29 @@ import type { TrayManager } from '../tray/TrayManager'
 import type { UpdateService } from '../updates/UpdateService'
 import type { UsageScheduler } from '../usage/UsageScheduler'
 
-const rendererLogSchema = z.object({
-  level: z.enum(LOG_LEVELS),
-  module: z.string().trim().min(1).max(100),
-  message: z.string().trim().min(1).max(1_000),
-  details: z.string().max(8_000).optional(),
-})
+const parseRendererLogEntry = (input: unknown): RendererLogEntry | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const record = input as Record<string, unknown>
+  if (typeof record.level !== 'string' || !LOG_LEVELS.includes(record.level as LogLevel)) {
+    return null
+  }
+  if (typeof record.module !== 'string' || typeof record.message !== 'string') return null
+  const module = record.module.trim()
+  const message = record.message.trim()
+  if (
+    module.length === 0 ||
+    module.length > 100 ||
+    message.length === 0 ||
+    message.length > 1_000
+  ) {
+    return null
+  }
+  if (record.details !== undefined) {
+    if (typeof record.details !== 'string' || record.details.length > 8_000) return null
+    return { level: record.level as LogLevel, module, message, details: record.details }
+  }
+  return { level: record.level as LogLevel, module, message }
+}
 
 const TRUSTED_EXTERNAL_ORIGINS = new Set(['https://github.com', APP_AUTHOR_URL])
 
@@ -183,15 +199,8 @@ export const registerIpc = (
 
   ipcMain.on(IpcChannel.LogWrite, (event, input: unknown) => {
     assertSender(event.sender)
-    const parsed = rendererLogSchema.safeParse(input)
-    if (parsed.success) {
-      services.logger.writeRenderer({
-        level: parsed.data.level,
-        module: parsed.data.module,
-        message: parsed.data.message,
-        ...(parsed.data.details === undefined ? {} : { details: parsed.data.details }),
-      })
-    }
+    const entry = parseRendererLogEntry(input)
+    if (entry) services.logger.writeRenderer(entry)
   })
 
   ipcMain.handle(IpcChannel.UpdatesCheck, async (event) => {

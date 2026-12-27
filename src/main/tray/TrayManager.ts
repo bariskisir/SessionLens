@@ -107,6 +107,7 @@ export class TrayManager {
     private readonly suppressNativeTooltip: (
       logger: AppLogger,
     ) => NativeTooltipSuppressionHandle | null = suppressWindowsNativeTrayTooltip,
+    private readonly onTooltipIdleDestroyed?: () => void,
   ) {
     this.settings = { ...settings }
     this.desktopEnvironment = desktopEnvironment
@@ -239,6 +240,8 @@ export class TrayManager {
         () => this.trayAnchor(),
         this.logger,
         this.tooltipTheme,
+        undefined,
+        this.onTooltipIdleDestroyed,
       )
       this.tooltip = tooltip
       tooltip.updateData(this.lastTooltipData.cards, this.lastTooltipData.scale)

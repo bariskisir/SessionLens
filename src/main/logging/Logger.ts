@@ -1,7 +1,6 @@
+import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { mkdir, readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app } from 'electron'
-import electronLog from 'electron-log/main'
 import type { LogLevel, RendererLogEntry } from '@shared/types'
 
 const MAX_LOG_SIZE_BYTES = 10 * 1024 * 1024
@@ -16,7 +15,8 @@ const LOG_LEVEL_RANK: Record<LogLevel, number> = {
   debug: 4,
 }
 
-type ElectronLogger = ReturnType<typeof electronLog.create>
+const pad2 = (value: number): string => String(value).padStart(2, '0')
+const pad3 = (value: number): string => String(value).padStart(3, '0')
 
 export interface AppLogger {
   error(module: string, message: string, details?: unknown): void
@@ -26,18 +26,13 @@ export interface AppLogger {
 }
 
 export class Logger implements AppLogger {
-  private readonly appLogger: ElectronLogger
-  private readonly errorLogger: ElectronLogger
   private level: LogLevel | null = null
+  private directoryReady = false
 
   public constructor(
     private readonly logsDirectory: string,
     level: LogLevel,
   ) {
-    this.appLogger = electronLog.create({ logId: `${app.name}-app` })
-    this.errorLogger = electronLog.create({ logId: `${app.name}-errors` })
-    this.configureLogger(this.appLogger, 'app')
-    this.configureLogger(this.errorLogger, 'app-error')
     this.setLevel(level)
     void this.pruneExpiredLogs()
   }
@@ -49,10 +44,6 @@ export class Logger implements AppLogger {
   public setLevel(level: LogLevel): void {
     if (this.level === level) return
     this.level = level
-    this.appLogger.transports.file.level = level
-    this.appLogger.transports.console.level = level
-    this.errorLogger.transports.file.level = level === 'error' ? 'error' : 'warn'
-    this.errorLogger.transports.console.level = false
     this.info('Logger', `Log level changed to ${level}.`)
   }
 
@@ -76,14 +67,6 @@ export class Logger implements AppLogger {
     this.write('debug', module, message, details)
   }
 
-  private configureLogger(logger: ElectronLogger, prefix: string): void {
-    logger.transports.file.maxSize = MAX_LOG_SIZE_BYTES
-    logger.transports.file.format = '[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}] {text}'
-    logger.transports.file.resolvePathFn = () =>
-      join(this.logsDirectory, `${prefix}.${this.currentDate()}.log`)
-    logger.transports.console.format = '[{h}:{i}:{s}.{ms}] [{level}] {text}'
-  }
-
   private isEnabled(level: LogLevel): boolean {
     if (this.level === null) return true
     if (level === 'error') return true
@@ -93,18 +76,48 @@ export class Logger implements AppLogger {
 
   private write(level: LogLevel, module: string, message: string, details?: unknown): void {
     if (!this.isEnabled(level)) return
+    const now = new Date()
     const detail = this.serializeDetails(details)
     const text = `[${module}] ${message}${detail ? ` | ${detail}` : ''}`
-    this.callLogger(this.appLogger, level, text)
-    if (level === 'error' || level === 'warn') this.callLogger(this.errorLogger, level, text)
+    const dateStamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+    const timeStamp = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}.${pad3(now.getMilliseconds())}`
+
+    if (this.level === null || LOG_LEVEL_RANK[level] <= LOG_LEVEL_RANK[this.level]) {
+      this.writeConsole(level, `[${timeStamp}] [${level}] ${text}`)
+      this.appendToFile('app', dateStamp, `[${dateStamp} ${timeStamp}] [${level}] ${text}\n`)
+    }
+
+    const errorThreshold = this.level === 'error' ? LOG_LEVEL_RANK.error : LOG_LEVEL_RANK.warn
+    if (LOG_LEVEL_RANK[level] <= errorThreshold) {
+      this.appendToFile('app-error', dateStamp, `[${dateStamp} ${timeStamp}] [${level}] ${text}\n`)
+    }
   }
 
-  private callLogger(logger: ElectronLogger, level: LogLevel, text: string): void {
-    if (level === 'error') logger.error(text)
-    else if (level === 'warn') logger.warn(text)
-    else if (level === 'info') logger.info(text)
-    else if (level === 'debug') logger.debug(text)
-    else logger.verbose(text)
+  private writeConsole(level: LogLevel, line: string): void {
+    if (level === 'error') console.error(line)
+    else if (level === 'warn') console.warn(line)
+    else if (level === 'debug') console.debug(line)
+    else console.info(line)
+  }
+
+  private appendToFile(prefix: string, dateStamp: string, line: string): void {
+    try {
+      if (!this.directoryReady) {
+        mkdirSync(this.logsDirectory, { recursive: true })
+        this.directoryReady = true
+      }
+      const filePath = join(this.logsDirectory, `${prefix}.${dateStamp}.log`)
+      try {
+        if (statSync(filePath).size >= MAX_LOG_SIZE_BYTES) {
+          renameSync(filePath, `${filePath}.old`)
+        }
+      } catch {
+        // File does not exist yet or cannot be rotated; append directly.
+      }
+      appendFileSync(filePath, line, 'utf8')
+    } catch {
+      // Never crash application flow on log disk failures.
+    }
   }
 
   private serializeDetails(details: unknown): string {
@@ -128,17 +141,10 @@ export class Logger implements AppLogger {
     }
   }
 
-  private currentDate(): string {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
-  }
-
   private async pruneExpiredLogs(): Promise<void> {
     try {
       await mkdir(this.logsDirectory, { recursive: true })
+      this.directoryReady = true
       const entries = await readdir(this.logsDirectory, { withFileTypes: true })
       const now = Date.now()
       await Promise.all(
@@ -155,12 +161,12 @@ export class Logger implements AppLogger {
         }),
       )
     } catch (error) {
-      this.errorLogger.warn('[Logger] Could not prune expired logs.', error)
+      this.warn('Logger', 'Could not prune expired logs.', error)
     }
   }
 
   private parseLogDate(name: string): number | null {
-    const match = /^(?:app|app-error)\.(\d{4})-(\d{2})-(\d{2})\.log(?:\.\d+)?$/.exec(name)
+    const match = /^(?:app|app-error)\.(\d{4})-(\d{2})-(\d{2})\.log(?:\.(?:\d+|old))?$/.exec(name)
     if (!match) return null
     const [, year, month, day] = match
     const timestamp = new Date(Number(year), Number(month) - 1, Number(day)).getTime()

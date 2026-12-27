@@ -54,6 +54,7 @@ export const useSettingsCommands = () => {
         return false
       } finally {
         inFlightWrites = Math.max(0, inFlightWrites - 1)
+        if (inFlightWrites === 0) lastConfirmedSettings = null
       }
     },
     [showError, t],

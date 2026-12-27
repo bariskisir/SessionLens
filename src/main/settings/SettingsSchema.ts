@@ -15,119 +15,362 @@ import {
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { BAR_PROVIDER_NAMES, PROVIDER_CATALOG } from '@shared/providers'
 import type {
+  AccentColor,
+  AppLocale,
   AppSettings,
   AppSettingsPatch,
+  DiscordSettings,
   IconLayoutMode,
+  LogLevel,
   NotificationSettings,
+  ProviderAuthKind,
   ProviderDescriptor,
   ProviderSettings,
+  RefreshSettings,
+  TelegramSettings,
+  ThemeMode,
+  TimeFormat,
   TooltipPosition,
   TrayIconLayoutSettings,
+  VisualSettings,
 } from '@shared/types'
-import { z } from 'zod'
 
-const telegramSettingsSchema = z.object({
-  token: z.string().max(500).nullable(),
-  chatId: z.union([z.string().max(128), z.number()]).transform((value) => String(value).trim()),
-  enabled: z.boolean(),
-})
+export type ValidationResult<T> = { success: true; data: T } | { success: false; error: Error }
 
-const discordSettingsSchema = z.object({
-  webhookUrl: z.string().max(2_000).nullable(),
-  username: z.string().max(80),
-  enabled: z.boolean(),
-})
-
-const notificationSettingsSchema = z.object({
-  high: z.number().min(1).max(100),
-  critical: z.number().min(1).max(100),
-  telegram: telegramSettingsSchema,
-  discord: discordSettingsSchema,
-  enabled: z.boolean(),
-})
-
-const refreshSettingsSchema = z.object({
-  minute: z.number().min(1).max(REFRESH_MAX_MINUTES),
-})
-
-const trayIconLayoutSchema = z.object({
-  mode: z.enum(ICON_LAYOUT_MODES),
-  bars: z.record(z.string(), z.number()),
-})
-
-const visualSettingsSchema = z.object({
-  scale: z.number().min(VISUAL_SCALE_LIMITS.min).max(VISUAL_SCALE_LIMITS.max),
-  position: z.enum(TOOLTIP_POSITIONS).catch('auto'),
-  iconLayout: trayIconLayoutSchema,
-})
-
-const providerSettingsSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  type: z.enum(PROVIDER_AUTH_KINDS),
-  credential: z.string().max(200).nullable(),
-  apiKey: z.string().max(500).nullable(),
-  enabled: z.boolean(),
-  refreshToken: z.boolean(),
-  id: z.string().max(100).nullable(),
-  startWindowAfterReset: z.boolean().nullable(),
-})
-
-const settingsFieldsSchema = z.object({
-  settingsRevision: z.literal(4),
-  uiLanguage: z.enum(APP_LOCALES),
-  theme: z.enum(THEME_MODES),
-  accentColor: z.enum(ACCENT_COLORS),
-  pageZoom: z.number().min(PAGE_ZOOM_LIMITS.min).max(PAGE_ZOOM_LIMITS.max),
-  timeFormat: z.enum(TIME_FORMATS),
-  startOnStartup: z.boolean(),
-  alwaysOnTop: z.boolean(),
-  showTrayIcon: z.boolean(),
-  minimizeToTrayOnClose: z.boolean(),
-  startMinimized: z.boolean(),
-  autoUpdate: z.boolean(),
-  telemetryEnabled: z.boolean(),
-  unattendedUpdates: z.boolean(),
-  logLevel: z.enum(LOG_LEVELS),
-  refresh: refreshSettingsSchema,
-  notification: notificationSettingsSchema,
-  visual: visualSettingsSchema,
-  providers: z.array(providerSettingsSchema),
-})
-
-export const settingsSchema = settingsFieldsSchema.superRefine((settings, context) => {
-  if (settings.minimizeToTrayOnClose && !settings.showTrayIcon) {
-    context.addIssue({
-      code: 'custom',
-      path: ['minimizeToTrayOnClose'],
-      message: 'Minimize to tray requires the tray icon to be enabled.',
-    })
-  }
-  if (settings.startMinimized && !settings.showTrayIcon) {
-    context.addIssue({
-      code: 'custom',
-      path: ['startMinimized'],
-      message: 'Start minimized requires the tray icon to be enabled.',
-    })
-  }
-  if (settings.notification.high >= settings.notification.critical) {
-    context.addIssue({
-      code: 'custom',
-      path: ['notification'],
-      message: 'The high threshold must be below the critical threshold.',
-    })
-  }
-})
-
-export const settingsPatchSchema = settingsFieldsSchema
-  .omit({ settingsRevision: true })
-  .partial()
-  .strict()
-  .refine((patch) => Object.keys(patch).length > 0, 'At least one setting must be provided.')
+export interface SchemaValidator<T> {
+  safeParse(input: unknown): ValidationResult<T>
+  parse(input: unknown): T
+}
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
+
+const isOneOf = <T extends string>(values: readonly T[], input: unknown): input is T =>
+  typeof input === 'string' && values.includes(input as T)
+
+const isFiniteNumberInRange = (input: unknown, min: number, max: number): input is number =>
+  typeof input === 'number' && Number.isFinite(input) && input >= min && input <= max
+
+const isNullableString = (input: unknown, maxLength: number): input is string | null =>
+  input === null || (typeof input === 'string' && input.length <= maxLength)
+
+const parseTelegramSettings = (input: unknown): TelegramSettings | null => {
+  const record = asRecord(input)
+  if (!record || !isNullableString(record.token, 500) || typeof record.enabled !== 'boolean') {
+    return null
+  }
+  let chatId: string
+  if (typeof record.chatId === 'string' && record.chatId.length <= 128) {
+    chatId = record.chatId.trim()
+  } else if (typeof record.chatId === 'number' && Number.isFinite(record.chatId)) {
+    chatId = String(record.chatId).trim()
+  } else {
+    return null
+  }
+  return { token: record.token, chatId, enabled: record.enabled }
+}
+
+const parseDiscordSettings = (input: unknown): DiscordSettings | null => {
+  const record = asRecord(input)
+  if (
+    !record ||
+    !isNullableString(record.webhookUrl, 2_000) ||
+    typeof record.username !== 'string' ||
+    record.username.length > 80 ||
+    typeof record.enabled !== 'boolean'
+  ) {
+    return null
+  }
+  return { webhookUrl: record.webhookUrl, username: record.username, enabled: record.enabled }
+}
+
+const parseNotificationSettings = (input: unknown): NotificationSettings | null => {
+  const record = asRecord(input)
+  if (
+    !record ||
+    !isFiniteNumberInRange(record.high, 1, 100) ||
+    !isFiniteNumberInRange(record.critical, 1, 100) ||
+    typeof record.enabled !== 'boolean'
+  ) {
+    return null
+  }
+  const telegram = parseTelegramSettings(record.telegram)
+  const discord = parseDiscordSettings(record.discord)
+  if (!telegram || !discord) return null
+  return {
+    high: record.high,
+    critical: record.critical,
+    telegram,
+    discord,
+    enabled: record.enabled,
+  }
+}
+
+const parseRefreshSettings = (input: unknown): RefreshSettings | null => {
+  const record = asRecord(input)
+  if (!record || !isFiniteNumberInRange(record.minute, 1, REFRESH_MAX_MINUTES)) return null
+  return { minute: record.minute }
+}
+
+const parseTrayIconLayoutSettings = (input: unknown): TrayIconLayoutSettings | null => {
+  const record = asRecord(input)
+  if (!record || !isOneOf<IconLayoutMode>(ICON_LAYOUT_MODES, record.mode)) return null
+  const rawBars = asRecord(record.bars)
+  if (!rawBars) return null
+  const bars: Record<string, number> = {}
+  for (const [key, value] of Object.entries(rawBars)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null
+    bars[key] = value
+  }
+  return { mode: record.mode, bars }
+}
+
+const parseVisualSettings = (input: unknown): VisualSettings | null => {
+  const record = asRecord(input)
+  if (
+    !record ||
+    !isFiniteNumberInRange(record.scale, VISUAL_SCALE_LIMITS.min, VISUAL_SCALE_LIMITS.max)
+  ) {
+    return null
+  }
+  const position: TooltipPosition = isOneOf<TooltipPosition>(TOOLTIP_POSITIONS, record.position)
+    ? record.position
+    : 'auto'
+  const iconLayout = parseTrayIconLayoutSettings(record.iconLayout)
+  if (!iconLayout) return null
+  return { scale: record.scale, position, iconLayout }
+}
+
+const parseProviderSettings = (input: unknown): ProviderSettings | null => {
+  const record = asRecord(input)
+  if (!record || typeof record.name !== 'string') return null
+  const name = record.name.trim()
+  if (name.length === 0 || name.length > 100) return null
+  if (
+    !isOneOf<ProviderAuthKind>(PROVIDER_AUTH_KINDS, record.type) ||
+    !isNullableString(record.credential, 200) ||
+    !isNullableString(record.apiKey, 500) ||
+    typeof record.enabled !== 'boolean' ||
+    typeof record.refreshToken !== 'boolean' ||
+    !isNullableString(record.id, 100) ||
+    (record.startWindowAfterReset !== null && typeof record.startWindowAfterReset !== 'boolean')
+  ) {
+    return null
+  }
+  return {
+    name,
+    type: record.type,
+    credential: record.credential,
+    apiKey: record.apiKey,
+    enabled: record.enabled,
+    refreshToken: record.refreshToken,
+    id: record.id,
+    startWindowAfterReset: record.startWindowAfterReset,
+  }
+}
+
+const parseProvidersList = (input: unknown): ProviderSettings[] | null => {
+  if (!Array.isArray(input)) return null
+  const providers: ProviderSettings[] = []
+  for (const item of input) {
+    const parsed = parseProviderSettings(item)
+    if (!parsed) return null
+    providers.push(parsed)
+  }
+  return providers
+}
+
+const fail = (message: string): ValidationResult<never> => ({
+  success: false,
+  error: new Error(message),
+})
+
+const createValidator = <T>(
+  safeParse: (input: unknown) => ValidationResult<T>,
+): SchemaValidator<T> => ({
+  safeParse,
+  parse: (input: unknown): T => {
+    const result = safeParse(input)
+    if (!result.success) throw result.error
+    return result.data
+  },
+})
+
+export const settingsSchema: SchemaValidator<AppSettings> = createValidator<AppSettings>(
+  (input) => {
+    const record = asRecord(input)
+    if (!record) return fail('Settings must be an object.')
+    if (record.settingsRevision !== 4) return fail('Unsupported settings revision.')
+    if (!isOneOf<AppLocale>(APP_LOCALES, record.uiLanguage)) return fail('Invalid uiLanguage.')
+    if (!isOneOf<ThemeMode>(THEME_MODES, record.theme)) return fail('Invalid theme.')
+    if (!isOneOf<AccentColor>(ACCENT_COLORS, record.accentColor))
+      return fail('Invalid accentColor.')
+    if (!isFiniteNumberInRange(record.pageZoom, PAGE_ZOOM_LIMITS.min, PAGE_ZOOM_LIMITS.max)) {
+      return fail('Invalid pageZoom.')
+    }
+    if (!isOneOf<TimeFormat>(TIME_FORMATS, record.timeFormat)) return fail('Invalid timeFormat.')
+    if (
+      typeof record.startOnStartup !== 'boolean' ||
+      typeof record.alwaysOnTop !== 'boolean' ||
+      typeof record.showTrayIcon !== 'boolean' ||
+      typeof record.minimizeToTrayOnClose !== 'boolean' ||
+      typeof record.startMinimized !== 'boolean' ||
+      typeof record.autoUpdate !== 'boolean' ||
+      typeof record.telemetryEnabled !== 'boolean' ||
+      typeof record.unattendedUpdates !== 'boolean'
+    ) {
+      return fail('Invalid boolean setting.')
+    }
+    if (!isOneOf<LogLevel>(LOG_LEVELS, record.logLevel)) return fail('Invalid logLevel.')
+
+    const refresh = parseRefreshSettings(record.refresh)
+    const notification = parseNotificationSettings(record.notification)
+    const visual = parseVisualSettings(record.visual)
+    const providers = parseProvidersList(record.providers)
+    if (!refresh || !notification || !visual || !providers) {
+      return fail('Invalid nested settings section.')
+    }
+
+    if (record.minimizeToTrayOnClose && !record.showTrayIcon) {
+      return fail('Minimize to tray requires the tray icon to be enabled.')
+    }
+    if (record.startMinimized && !record.showTrayIcon) {
+      return fail('Start minimized requires the tray icon to be enabled.')
+    }
+    if (notification.high >= notification.critical) {
+      return fail('The high threshold must be below the critical threshold.')
+    }
+
+    return {
+      success: true,
+      data: {
+        settingsRevision: 4,
+        uiLanguage: record.uiLanguage,
+        theme: record.theme,
+        accentColor: record.accentColor,
+        pageZoom: record.pageZoom,
+        timeFormat: record.timeFormat,
+        startOnStartup: record.startOnStartup,
+        alwaysOnTop: record.alwaysOnTop,
+        showTrayIcon: record.showTrayIcon,
+        minimizeToTrayOnClose: record.minimizeToTrayOnClose,
+        startMinimized: record.startMinimized,
+        autoUpdate: record.autoUpdate,
+        telemetryEnabled: record.telemetryEnabled,
+        unattendedUpdates: record.unattendedUpdates,
+        logLevel: record.logLevel,
+        refresh,
+        notification,
+        visual,
+        providers,
+      },
+    }
+  },
+)
+
+const ALLOWED_PATCH_KEYS = new Set<string>([
+  'uiLanguage',
+  'theme',
+  'accentColor',
+  'pageZoom',
+  'timeFormat',
+  'startOnStartup',
+  'alwaysOnTop',
+  'showTrayIcon',
+  'minimizeToTrayOnClose',
+  'startMinimized',
+  'autoUpdate',
+  'telemetryEnabled',
+  'unattendedUpdates',
+  'logLevel',
+  'refresh',
+  'notification',
+  'visual',
+  'providers',
+])
+
+export const settingsPatchSchema: SchemaValidator<AppSettingsPatch> =
+  createValidator<AppSettingsPatch>((input) => {
+    const record = asRecord(input)
+    if (!record) return fail('Settings patch must be an object.')
+    const keys = Object.keys(record)
+    if (keys.length === 0) return fail('At least one setting must be provided.')
+
+    const patch: AppSettingsPatch = {}
+    for (const key of keys) {
+      if (!ALLOWED_PATCH_KEYS.has(key)) return fail(`Unknown setting: ${key}`)
+      const value = record[key]
+      if (value === undefined) continue
+      switch (key) {
+        case 'uiLanguage':
+          if (!isOneOf<AppLocale>(APP_LOCALES, value)) return fail('Invalid uiLanguage.')
+          patch.uiLanguage = value
+          break
+        case 'theme':
+          if (!isOneOf<ThemeMode>(THEME_MODES, value)) return fail('Invalid theme.')
+          patch.theme = value
+          break
+        case 'accentColor':
+          if (!isOneOf<AccentColor>(ACCENT_COLORS, value)) return fail('Invalid accentColor.')
+          patch.accentColor = value
+          break
+        case 'pageZoom':
+          if (!isFiniteNumberInRange(value, PAGE_ZOOM_LIMITS.min, PAGE_ZOOM_LIMITS.max)) {
+            return fail('Invalid pageZoom.')
+          }
+          patch.pageZoom = value
+          break
+        case 'timeFormat':
+          if (!isOneOf<TimeFormat>(TIME_FORMATS, value)) return fail('Invalid timeFormat.')
+          patch.timeFormat = value
+          break
+        case 'startOnStartup':
+        case 'alwaysOnTop':
+        case 'showTrayIcon':
+        case 'minimizeToTrayOnClose':
+        case 'startMinimized':
+        case 'autoUpdate':
+        case 'telemetryEnabled':
+        case 'unattendedUpdates':
+          if (typeof value !== 'boolean') return fail(`Invalid ${key}.`)
+          patch[key] = value
+          break
+        case 'logLevel':
+          if (!isOneOf<LogLevel>(LOG_LEVELS, value)) return fail('Invalid logLevel.')
+          patch.logLevel = value
+          break
+        case 'refresh': {
+          const parsed = parseRefreshSettings(value)
+          if (!parsed) return fail('Invalid refresh settings.')
+          patch.refresh = parsed
+          break
+        }
+        case 'notification': {
+          const parsed = parseNotificationSettings(value)
+          if (!parsed) return fail('Invalid notification settings.')
+          patch.notification = parsed
+          break
+        }
+        case 'visual': {
+          const parsed = parseVisualSettings(value)
+          if (!parsed) return fail('Invalid visual settings.')
+          patch.visual = parsed
+          break
+        }
+        case 'providers': {
+          const parsed = parseProvidersList(value)
+          if (!parsed) return fail('Invalid providers list.')
+          patch.providers = parsed
+          break
+        }
+      }
+    }
+
+    if (Object.keys(patch).length === 0) return fail('At least one setting must be provided.')
+    return { success: true, data: patch }
+  })
 
 const normalizeProvider = (
   provider: ProviderSettings,

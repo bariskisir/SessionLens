@@ -28,11 +28,14 @@ export const applySettingsPatch = (current: AppSettings, patch: AppSettingsPatch
 }
 
 export class SettingsPersistenceQueue {
-  private tail: Promise<AppSettings | null> = Promise.resolve(null)
+  private tail: Promise<void> = Promise.resolve()
 
   public enqueue(patch: AppSettingsPatch, persist: PersistSettings): Promise<AppSettings> {
     const operation = this.tail.then(() => persist(patch))
-    this.tail = operation.catch(() => null)
+    this.tail = operation.then(
+      () => undefined,
+      () => undefined,
+    )
     return operation
   }
 }

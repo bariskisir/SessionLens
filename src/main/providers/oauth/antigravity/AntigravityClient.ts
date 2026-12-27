@@ -61,6 +61,7 @@ export class AntigravityClient {
     models: AntigravityModel[]
     expiresAt: number
   } | null = null
+  private modelsEvictionTimer: ReturnType<typeof setTimeout> | null = null
   private warmCycleActive = false
 
   public getTierId(): string | null {
@@ -69,12 +70,20 @@ export class AntigravityClient {
 
   public beginWarmCycle(): void {
     this.warmCycleActive = true
-    this.cachedModels = null
+    this.clearCachedModels()
   }
 
   public endWarmCycle(): void {
     this.warmCycleActive = false
+    this.clearCachedModels()
+  }
+
+  private clearCachedModels(): void {
     this.cachedModels = null
+    if (this.modelsEvictionTimer) {
+      clearTimeout(this.modelsEvictionTimer)
+      this.modelsEvictionTimer = null
+    }
   }
 
   public async refreshToken(auth: AntigravityAuth, now: Date): Promise<AntigravityAuth> {
@@ -132,10 +141,18 @@ export class AntigravityClient {
       throw new HttpError('Antigravity models response was not a JSON object.')
     }
     const models = parseAntigravityModels(document)
+    this.clearCachedModels()
     this.cachedModels = {
       accessToken: auth.accessToken,
       models,
       expiresAt: now + MODEL_CATALOG_TTL_MS,
+    }
+    if (!this.warmCycleActive) {
+      this.modelsEvictionTimer = setTimeout(() => {
+        this.modelsEvictionTimer = null
+        if (!this.warmCycleActive) this.cachedModels = null
+      }, MODEL_CATALOG_TTL_MS)
+      this.modelsEvictionTimer.unref?.()
     }
     return models
   }

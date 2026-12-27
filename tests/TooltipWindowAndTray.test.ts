@@ -242,12 +242,14 @@ describe('TrayManager and live TooltipWindow refresh', () => {
   it('destroys hidden tooltip window after idle timeout and recreates it on next hover', async () => {
     vi.useFakeTimers()
     try {
+      const onIdleDestroyed = vi.fn()
       const tooltip = new TooltipWindow(
         'above',
         () => ({ x: 1800, y: 1040, width: 24, height: 24 }),
         createLogger(),
         'dark',
         5_000,
+        onIdleDestroyed,
       )
       tooltip.updateData([sampleCard(30)], 100)
       expect(mocks.state.createdWindows).toHaveLength(0)
@@ -264,9 +266,11 @@ describe('TrayManager and live TooltipWindow refresh', () => {
 
       await vi.advanceTimersByTimeAsync(4_999)
       expect(firstWindow?.isDestroyed()).toBe(false)
+      expect(onIdleDestroyed).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
       expect(firstWindow?.isDestroyed()).toBe(true)
+      expect(onIdleDestroyed).toHaveBeenCalledTimes(1)
 
       tooltip.show()
       await vi.advanceTimersByTimeAsync(0)

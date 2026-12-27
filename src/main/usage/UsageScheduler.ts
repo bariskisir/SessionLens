@@ -27,7 +27,7 @@ type WaitWakeReason =
 export class UsageScheduler {
   private running = false
   private cancelled = false
-  private manualRequests: number[] = []
+  private pendingManualRequestAt: number | null = null
   private wakeWaiter: ((reason: WaitWakeReason) => void) | null = null
   private confirmationCancel: (() => void) | null = null
   private lastSnapshot: UsageSnapshotEvent | null = null
@@ -49,7 +49,7 @@ export class UsageScheduler {
 
   public requestManualRefresh(): void {
     const requestedAt = Date.now()
-    this.manualRequests.push(requestedAt)
+    this.pendingManualRequestAt = requestedAt
     this.wakeWaiter?.({ kind: 'manual', anchor: requestedAt })
   }
 
@@ -77,9 +77,9 @@ export class UsageScheduler {
         }
         refreshMinutes = await this.runCycle(wake.kind === 'manual' ? 'manual' : 'scheduled')
         scheduleAnchor = wake.kind === 'manual' ? wake.anchor : Date.now()
-        if (this.manualRequests.length > 0) {
-          scheduleAnchor = this.manualRequests.pop() ?? scheduleAnchor
-          this.manualRequests.length = 0
+        if (this.pendingManualRequestAt !== null) {
+          scheduleAnchor = this.pendingManualRequestAt
+          this.pendingManualRequestAt = null
         }
       }
     } finally {
@@ -201,13 +201,13 @@ export class UsageScheduler {
       timer = setTimeout(() => finish({ kind: 'scheduled', anchor: Date.now() }), delay)
       if (this.cancelled) {
         finish({ kind: 'stopped' })
-      } else if (this.manualRequests.length > 0) {
-        const latest = this.manualRequests.pop() ?? Date.now()
-        this.manualRequests.length = 0
+      } else if (this.pendingManualRequestAt !== null) {
+        const latest = this.pendingManualRequestAt
+        this.pendingManualRequestAt = null
         finish({ kind: 'manual', anchor: latest })
       } else {
         this.wakeWaiter = (reason) => {
-          if (reason.kind === 'manual') this.manualRequests.length = 0
+          if (reason.kind === 'manual') this.pendingManualRequestAt = null
           finish(reason)
         }
       }

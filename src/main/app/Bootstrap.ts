@@ -17,23 +17,48 @@ import { UsageScheduler } from '../usage/UsageScheduler'
 import { WindowWarmupService } from '../warmup/WindowWarmupService'
 import { WindowManager } from '../window/WindowManager'
 import { configureApplicationPaths } from './ApplicationPaths'
+import { MemoryTrimmer } from './MemoryTrimmer'
 import { configureStartOnLogin, isHiddenStartupLaunch } from './Startup'
 import { repairToastActivatorLaunchPaths } from './ToastActivatorRepair'
 
+const DISABLED_CHROMIUM_FEATURES = [
+  'AutofillServerCommunication',
+  'BackForwardCache',
+  'CalculateNativeWinOcclusion',
+  'CertificateTransparencyComponentUpdater',
+  'InterestFeedContentSuggestions',
+  'MediaRouter',
+  'OptimizationHints',
+  'SpareRendererForSitePerProcess',
+  'Translate',
+].join(',')
+
 export const runApplication = (): void => {
   try {
-    setFlagsFromString('--optimize-for-size')
+    setFlagsFromString('--optimize-for-size --max-semi-space-size=2')
   } catch {
     // Ignore unsupported V8 flags on non-standard runtimes.
   }
 
-  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
   app.commandLine.appendSwitch('wm-window-animations-disabled')
   app.commandLine.appendSwitch('disable-gpu')
   app.commandLine.appendSwitch('disable-direct-composition')
   app.commandLine.appendSwitch('disable-http-cache')
   app.commandLine.appendSwitch('disable-background-networking')
-  app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --optimize-for-size')
+  app.commandLine.appendSwitch('disable-extensions')
+  app.commandLine.appendSwitch('disable-component-extensions-with-background-pages')
+  app.commandLine.appendSwitch('disable-default-apps')
+  app.commandLine.appendSwitch('disable-sync')
+  app.commandLine.appendSwitch('disable-translate')
+  app.commandLine.appendSwitch('disable-speech-api')
+  app.commandLine.appendSwitch('disable-features', DISABLED_CHROMIUM_FEATURES)
+  app.commandLine.appendSwitch('disk-cache-size', '1')
+  app.commandLine.appendSwitch('media-cache-size', '1')
+  app.commandLine.appendSwitch('renderer-process-limit', '2')
+  app.commandLine.appendSwitch(
+    'js-flags',
+    '--max-old-space-size=96 --max-semi-space-size=2 --optimize-for-size',
+  )
   if (process.platform !== 'darwin') {
     app.commandLine.appendSwitch('in-process-gpu')
   }
@@ -48,6 +73,7 @@ export const runApplication = (): void => {
   const paths = configureApplicationPaths()
   const windowManager = new WindowManager(paths.dataRoot)
   const telemetry = new TelemetryService(paths.dataRoot)
+  const memoryTrimmer = new MemoryTrimmer()
   const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
   let activeSettingsStore: SettingsStore | null = null
@@ -94,6 +120,7 @@ export const runApplication = (): void => {
   }
 
   const ensureMainWindow = async (openSettings = false): Promise<BrowserWindow | null> => {
+    memoryTrimmer.cancel()
     const existing = windowManager.getMainWindow()
     if (existing) {
       focusWindow(existing, openSettings)
@@ -123,7 +150,9 @@ export const runApplication = (): void => {
       window.once('closed', () => {
         if (!quitting && !activeTray?.shouldMinimizeOnClose() && process.platform !== 'darwin') {
           app.quit()
+          return
         }
+        memoryTrimmer.schedule()
       })
       return window
     })()
@@ -150,11 +179,8 @@ export const runApplication = (): void => {
     const logger = new Logger(paths.logsRoot, settings.logLevel)
     activeLogger = logger
 
-    if (process.platform === 'win32') {
-      logger.info('Application', 'Native toast support checked.', {
-        supported: Notification.isSupported(),
-      })
-      if (!app.isPackaged) void repairToastActivatorLaunchPaths(logger)
+    if (process.platform === 'win32' && !app.isPackaged) {
+      void repairToastActivatorLaunchPaths(logger)
     }
 
     void telemetry
@@ -188,6 +214,10 @@ export const runApplication = (): void => {
       },
       startHidden ? { ...settings, showTrayIcon: true } : settings,
       logger,
+      process.platform,
+      undefined,
+      undefined,
+      () => memoryTrimmer.schedule(),
     )
     activeTray = tray
 
@@ -207,6 +237,7 @@ export const runApplication = (): void => {
       (event) => {
         const window = windowManager.getMainWindow()
         if (window) window.webContents.send(IpcChannel.UsageSnapshotChanged, event)
+        else memoryTrimmer.schedule()
       },
       warmup,
     )
@@ -226,6 +257,7 @@ export const runApplication = (): void => {
       await ensureMainWindow(false)
     } else {
       logger.info('Application', 'Session Lens started hidden in the system tray.')
+      memoryTrimmer.schedule()
     }
 
     void scheduler.start().catch((error: unknown) => {
@@ -282,6 +314,7 @@ export const runApplication = (): void => {
 
   app.on('before-quit', () => {
     quitting = true
+    memoryTrimmer.dispose()
     activeScheduler?.stop()
     activeTray?.prepareToQuit()
     for (const notification of fallbackNotifications) dismissToast(notification)

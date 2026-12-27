@@ -7,7 +7,7 @@ export type TooltipSide = 'above' | 'below'
 
 const TOOLTIP_MARGIN = 8
 const TOOLTIP_MEASURE_TIMEOUT_MS = 3_000
-export const DEFAULT_TOOLTIP_IDLE_DESTROY_MS = 30_000
+export const DEFAULT_TOOLTIP_IDLE_DESTROY_MS = 15_000
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
@@ -45,6 +45,7 @@ export class TooltipWindow {
     private readonly logger: AppLogger,
     theme: ResolvedTheme = 'dark',
     private readonly idleDestroyMs: number = DEFAULT_TOOLTIP_IDLE_DESTROY_MS,
+    private readonly onIdleDestroyed?: () => void,
   ) {
     this.data = { cards: [], scale: 100, theme }
   }
@@ -222,6 +223,11 @@ export class TooltipWindow {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
+        webgl: false,
+        enableWebSQL: false,
+        v8CacheOptions: 'none',
+        backgroundThrottling: true,
+        devTools: false,
       },
     })
     window.setAlwaysOnTop(true, 'pop-up-menu')
@@ -329,7 +335,10 @@ export class TooltipWindow {
     if (this.disposed || this.idleDestroyMs <= 0 || !this.window) return
     this.idleDestroyTimer = setTimeout(() => {
       this.idleDestroyTimer = null
-      if (!this.active && !this.isVisible()) this.destroyWindow()
+      if (!this.active && !this.isVisible()) {
+        this.destroyWindow()
+        this.onIdleDestroyed?.()
+      }
     }, this.idleDestroyMs)
     this.idleDestroyTimer.unref?.()
   }

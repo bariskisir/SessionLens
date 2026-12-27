@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { mkdir, open, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { APP_NAME, APP_REPO } from '@shared/appInfo'
-import { z } from 'zod'
 import { httpFetch } from '../net/HttpClient'
 
 const RELEASES_API_URL = `https://api.github.com/repos/${APP_REPO}/releases/latest`
@@ -11,22 +10,91 @@ const RELEASE_DOWNLOAD_PATH_PREFIX = `/${APP_REPO}/releases/download/`
 const RELEASE_CACHE_DURATION_MS = 5 * 60 * 1_000
 const REQUEST_TIMEOUT_MS = 10 * 60 * 1_000
 
-const releaseAssetSchema = z.object({
-  name: z.string().min(1),
-  browser_download_url: z.url(),
-  size: z.number().int().positive(),
-  digest: z.string().nullable().optional(),
-})
+const isValidUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false
+  try {
+    new URL(value)
+    return true
+  } catch {
+    return false
+  }
+}
 
-const releaseSchema = z.object({
-  tag_name: z.string().min(1),
-  name: z.string().nullable(),
-  body: z.string().nullable(),
-  html_url: z.url(),
-  draft: z.boolean(),
-  prerelease: z.boolean(),
-  assets: z.array(releaseAssetSchema),
-})
+interface RawReleaseAsset {
+  name: string
+  browser_download_url: string
+  size: number
+  digest?: string | null
+}
+
+interface RawRelease {
+  tag_name: string
+  name: string | null
+  body: string | null
+  html_url: string
+  draft: boolean
+  prerelease: boolean
+  assets: RawReleaseAsset[]
+}
+
+const parseRawReleaseAsset = (input: unknown): RawReleaseAsset => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('GitHub release asset is not an object.')
+  }
+  const record = input as Record<string, unknown>
+  if (typeof record.name !== 'string' || record.name.length === 0) {
+    throw new Error('GitHub release asset is missing a valid name.')
+  }
+  if (!isValidUrl(record.browser_download_url)) {
+    throw new Error('GitHub release asset is missing a valid download URL.')
+  }
+  if (typeof record.size !== 'number' || !Number.isInteger(record.size) || record.size <= 0) {
+    throw new Error('GitHub release asset is missing a valid size.')
+  }
+  if (record.digest !== undefined && record.digest !== null && typeof record.digest !== 'string') {
+    throw new Error('GitHub release asset has an invalid digest.')
+  }
+  return {
+    name: record.name,
+    browser_download_url: record.browser_download_url,
+    size: record.size,
+    ...(record.digest !== undefined ? { digest: record.digest } : {}),
+  }
+}
+
+const parseRawRelease = (input: unknown): RawRelease => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('GitHub release response is not an object.')
+  }
+  const record = input as Record<string, unknown>
+  if (typeof record.tag_name !== 'string' || record.tag_name.length === 0) {
+    throw new Error('GitHub release is missing tag_name.')
+  }
+  if (record.name !== null && typeof record.name !== 'string') {
+    throw new Error('GitHub release has an invalid name.')
+  }
+  if (record.body !== null && typeof record.body !== 'string') {
+    throw new Error('GitHub release has an invalid body.')
+  }
+  if (!isValidUrl(record.html_url)) {
+    throw new Error('GitHub release is missing a valid html_url.')
+  }
+  if (typeof record.draft !== 'boolean' || typeof record.prerelease !== 'boolean') {
+    throw new Error('GitHub release is missing draft/prerelease flags.')
+  }
+  if (!Array.isArray(record.assets)) {
+    throw new Error('GitHub release is missing assets.')
+  }
+  return {
+    tag_name: record.tag_name,
+    name: record.name,
+    body: record.body,
+    html_url: record.html_url,
+    draft: record.draft,
+    prerelease: record.prerelease,
+    assets: record.assets.map(parseRawReleaseAsset),
+  }
+}
 
 export interface GitHubReleaseAsset {
   name: string
@@ -187,7 +255,7 @@ export class GitHubReleaseClient {
   }
 
   private async parseApiRelease(response: Response): Promise<GitHubRelease> {
-    const parsed = releaseSchema.parse(await response.json())
+    const parsed = parseRawRelease((await response.json()) as unknown)
     if (parsed.draft || parsed.prerelease) {
       throw new Error('GitHub returned a release that is not a public stable release.')
     }

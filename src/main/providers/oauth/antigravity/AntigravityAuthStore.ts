@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { platform } from 'node:os'
+import type * as KoffiNamespace from 'koffi'
 import type { AuthStore } from '../../core/FileAuthStore'
 import { isRecord } from '../../core/Json'
 
@@ -10,7 +12,14 @@ export interface AntigravityAuth {
   idToken?: string | null | undefined
 }
 
+export interface WindowsCredentialBackend {
+  read(target: string): string | null
+  write(target: string, secret: string): boolean
+}
+
 const CREDENTIAL_TARGET = 'gemini:antigravity'
+const CRED_TYPE_GENERIC = 1
+const CRED_PERSIST_ENTERPRISE = 3
 const COMMAND_TIMEOUT_MS = 5_000
 
 const parseExpiry = (value: unknown): string | null => {
@@ -49,6 +58,143 @@ const serializeAuth = (auth: AntigravityAuth): string => {
   return JSON.stringify({ token, auth_method: 'consumer' })
 }
 
+export const decodeWindowsCredentialBlob = (bytes: Uint8Array): string => {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const text =
+    bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe
+      ? buffer.subarray(2).toString('utf16le')
+      : buffer.toString('utf8')
+  return text.replace(/\0+$/g, '')
+}
+
+type CredReadWFn = (
+  targetName: string,
+  type: number,
+  flags: number,
+  credentialOut: unknown[],
+) => number
+type CredWriteWFn = (credential: Record<string, unknown>, flags: number) => number
+type CredFreeFn = (buffer: unknown) => void
+
+interface DecodedCredential {
+  CredentialBlobSize: number
+  CredentialBlob: unknown
+}
+
+let cachedWindowsBackend: WindowsCredentialBackend | null | undefined
+
+const createKoffiWindowsCredentialBackend = (): WindowsCredentialBackend => {
+  const requireFn = createRequire(__filename)
+  const koffi = requireFn('koffi') as typeof KoffiNamespace
+
+  const fileTimeStruct = koffi.struct('SessionLensWin32FileTime', {
+    dwLowDateTime: 'uint32',
+    dwHighDateTime: 'uint32',
+  })
+
+  const credentialReadStruct = koffi.struct('SessionLensCredentialReadW', {
+    Flags: 'uint32',
+    Type: 'uint32',
+    TargetName: 'void *',
+    Comment: 'void *',
+    LastWritten: fileTimeStruct,
+    CredentialBlobSize: 'uint32',
+    CredentialBlob: 'void *',
+    Persist: 'uint32',
+    AttributeCount: 'uint32',
+    Attributes: 'void *',
+    TargetAlias: 'void *',
+    UserName: 'void *',
+  })
+
+  const credentialWriteStruct = koffi.struct('SessionLensCredentialWriteW', {
+    Flags: 'uint32',
+    Type: 'uint32',
+    TargetName: 'str16',
+    Comment: 'str16',
+    LastWritten: fileTimeStruct,
+    CredentialBlobSize: 'uint32',
+    CredentialBlob: 'uint8 *',
+    Persist: 'uint32',
+    AttributeCount: 'uint32',
+    Attributes: 'void *',
+    TargetAlias: 'str16',
+    UserName: 'str16',
+  })
+
+  const advapi32 = koffi.load('advapi32.dll')
+
+  const credReadW = advapi32.func('__stdcall', 'CredReadW', 'int', [
+    'str16',
+    'uint32',
+    'uint32',
+    '_Out_ void **',
+  ]) as unknown as CredReadWFn
+
+  const credWriteW = advapi32.func('__stdcall', 'CredWriteW', 'int', [
+    koffi.pointer(credentialWriteStruct),
+    'uint32',
+  ]) as unknown as CredWriteWFn
+
+  const credFree = advapi32.func('__stdcall', 'CredFree', 'void', [
+    'void *',
+  ]) as unknown as CredFreeFn
+
+  return {
+    read: (target: string): string | null => {
+      const ptrOut: unknown[] = [null]
+      if (credReadW(target, CRED_TYPE_GENERIC, 0, ptrOut) === 0 || !ptrOut[0]) return null
+      const credentialPtr = ptrOut[0]
+      try {
+        const credential = koffi.decode(credentialPtr, credentialReadStruct) as DecodedCredential
+        if (credential.CredentialBlobSize <= 0 || !credential.CredentialBlob) return null
+        const rawBytes = koffi.decode(
+          credential.CredentialBlob,
+          'uint8',
+          credential.CredentialBlobSize,
+        ) as Uint8Array | number[]
+        const bytes = rawBytes instanceof Uint8Array ? rawBytes : Uint8Array.from(rawBytes)
+        const decoded = decodeWindowsCredentialBlob(bytes).trim()
+        return decoded === '' ? null : decoded
+      } finally {
+        credFree(credentialPtr)
+      }
+    },
+    write: (target: string, secret: string): boolean => {
+      const bytes = Buffer.from(secret, 'utf8')
+      return (
+        credWriteW(
+          {
+            Flags: 0,
+            Type: CRED_TYPE_GENERIC,
+            TargetName: target,
+            Comment: null,
+            LastWritten: { dwLowDateTime: 0, dwHighDateTime: 0 },
+            CredentialBlobSize: bytes.length,
+            CredentialBlob: bytes,
+            Persist: CRED_PERSIST_ENTERPRISE,
+            AttributeCount: 0,
+            Attributes: null,
+            TargetAlias: null,
+            UserName: '',
+          },
+          0,
+        ) !== 0
+      )
+    },
+  }
+}
+
+const getWindowsCredentialBackend = (): WindowsCredentialBackend | null => {
+  if (cachedWindowsBackend !== undefined) return cachedWindowsBackend
+  try {
+    cachedWindowsBackend = createKoffiWindowsCredentialBackend()
+  } catch {
+    cachedWindowsBackend = null
+  }
+  return cachedWindowsBackend
+}
+
 const runProcess = (file: string, args: string[], input?: string): Promise<string | null> =>
   new Promise((resolve) => {
     const child = execFile(
@@ -69,106 +215,9 @@ const runProcess = (file: string, args: string[], input?: string): Promise<strin
     }
   })
 
-const readWindowsCredential = async (): Promise<string | null> => {
-  const csharp = [
-    'using System;',
-    'using System.Runtime.InteropServices;',
-    'public static class SessionLensCredMan {',
-    '  [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Unicode)]',
-    '  public static extern bool CredRead(string target, int type, int flags, out IntPtr credential);',
-    '  [DllImport("advapi32.dll", SetLastError=true)]',
-    '  public static extern bool CredFree(IntPtr credential);',
-    '}',
-  ]
-    .join('\n')
-    .replace(/'/g, "''")
-  const script = [
-    `Add-Type -TypeDefinition '${csharp}'`,
-    '$ptr = [IntPtr]::Zero',
-    `if ([SessionLensCredMan]::CredRead("${CREDENTIAL_TARGET.replace(/"/g, '""')}", 1, 0, [ref]$ptr)) {`,
-    '  try {',
-    '    $is64 = [IntPtr]::Size -eq 8',
-    '    $blobSizeOffset = $(if ($is64) { 32 } else { 24 })',
-    '    $blobPtrOffset = $(if ($is64) { 40 } else { 28 })',
-    '    $blobSize = [System.Runtime.InteropServices.Marshal]::ReadInt32($ptr, $blobSizeOffset)',
-    '    $blobPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($ptr, $blobPtrOffset)',
-    '    if ($blobSize -gt 0 -and $blobPtr -ne [IntPtr]::Zero) {',
-    '      $bytes = New-Object byte[] $blobSize',
-    '      [System.Runtime.InteropServices.Marshal]::Copy($blobPtr, $bytes, 0, $blobSize)',
-    '      if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {',
-    '        Write-Output ([System.Text.Encoding]::Unicode.GetString($bytes).TrimEnd([char]0))',
-    '      } else {',
-    '        Write-Output ([System.Text.Encoding]::UTF8.GetString($bytes).TrimEnd([char]0))',
-    '      }',
-    '    }',
-    '  } finally {',
-    '    [void][SessionLensCredMan]::CredFree($ptr)',
-    '  }',
-    '}',
-  ].join('\n')
-  return runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script])
-}
-
-const writeWindowsCredential = async (json: string): Promise<boolean> => {
-  const escapedJson = json.replace(/`/g, '``').replace(/'/g, "''")
-  const csharp = [
-    'using System;',
-    'using System.Runtime.InteropServices;',
-    'public static class SessionLensCredManWrite {',
-    '  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]',
-    '  public struct CREDENTIAL {',
-    '    public uint Flags;',
-    '    public uint Type;',
-    '    public IntPtr TargetName;',
-    '    public IntPtr Comment;',
-    '    public long LastWritten;',
-    '    public uint CredentialBlobSize;',
-    '    public IntPtr CredentialBlob;',
-    '    public uint Persist;',
-    '    public uint AttributeCount;',
-    '    public IntPtr Attributes;',
-    '    public IntPtr TargetAlias;',
-    '    public IntPtr UserName;',
-    '  }',
-    '  [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Unicode)]',
-    '  public static extern bool CredWrite(ref CREDENTIAL credential, uint flags);',
-    '  [DllImport("advapi32.dll", SetLastError=true)]',
-    '  public static extern bool CredFree(IntPtr credential);',
-    '}',
-  ]
-    .join('\n')
-    .replace(/'/g, "''")
-  const script = [
-    `Add-Type -TypeDefinition '${csharp}'`,
-    `$json = '${escapedJson}'`,
-    '$bytes = [System.Text.Encoding]::UTF8.GetBytes($json)',
-    '$cred = New-Object SessionLensCredManWrite+CREDENTIAL',
-    '$cred.Type = 1',
-    `$cred.TargetName = [System.Runtime.InteropServices.Marshal]::StringToCoTaskMemUni("${CREDENTIAL_TARGET.replace(/"/g, '""')}")`,
-    '$cred.CredentialBlobSize = [uint32]$bytes.Length',
-    '$cred.CredentialBlob = [System.Runtime.InteropServices.Marshal]::AllocCoTaskMem($bytes.Length)',
-    '$cred.Persist = 3',
-    '$cred.UserName = [System.Runtime.InteropServices.Marshal]::StringToCoTaskMemUni("")',
-    '[System.Runtime.InteropServices.Marshal]::Copy($bytes, 0, $cred.CredentialBlob, $bytes.Length)',
-    'try {',
-    '  $ok = [SessionLensCredManWrite]::CredWrite([ref]$cred, 0)',
-    '  if ($ok) { Write-Output "ok" }',
-    '} finally {',
-    '  [System.Runtime.InteropServices.Marshal]::FreeCoTaskMem($cred.TargetName)',
-    '  [System.Runtime.InteropServices.Marshal]::FreeCoTaskMem($cred.CredentialBlob)',
-    '  [System.Runtime.InteropServices.Marshal]::FreeCoTaskMem($cred.UserName)',
-    '}',
-  ].join('\n')
-  const result = await runProcess('powershell.exe', [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    script,
-  ])
-  return result === 'ok'
-}
-
 export class AntigravityAuthStore implements AuthStore<AntigravityAuth> {
+  public constructor(private readonly windowsBackend?: WindowsCredentialBackend | null) {}
+
   public async read(): Promise<AntigravityAuth | null> {
     try {
       const json = await this.readRaw()
@@ -188,7 +237,11 @@ export class AntigravityAuthStore implements AuthStore<AntigravityAuth> {
 
   private async readRaw(): Promise<string | null> {
     const currentPlatform = platform()
-    if (currentPlatform === 'win32') return readWindowsCredential()
+    if (currentPlatform === 'win32') {
+      const backend =
+        this.windowsBackend !== undefined ? this.windowsBackend : getWindowsCredentialBackend()
+      return backend ? backend.read(CREDENTIAL_TARGET) : null
+    }
     if (currentPlatform === 'darwin') {
       return runProcess('security', [
         'find-generic-password',
@@ -211,7 +264,9 @@ export class AntigravityAuthStore implements AuthStore<AntigravityAuth> {
   private async writeRaw(json: string): Promise<void> {
     const currentPlatform = platform()
     if (currentPlatform === 'win32') {
-      await writeWindowsCredential(json)
+      const backend =
+        this.windowsBackend !== undefined ? this.windowsBackend : getWindowsCredentialBackend()
+      backend?.write(CREDENTIAL_TARGET, json)
       return
     }
     if (currentPlatform === 'darwin') {

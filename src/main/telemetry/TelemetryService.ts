@@ -2,16 +2,25 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AppLocale } from '@shared/types'
-import { z } from 'zod'
 import { httpFetch } from '../net/HttpClient'
 
 const APPLICATION_INSIGHTS_CONNECTION_STRING =
   'InstrumentationKey=57d6037c-32f2-4e33-8afc-9bca358e1edc;IngestionEndpoint=https://northeurope-2.in.applicationinsights.azure.com/;LiveEndpoint=https://northeurope.livediagnostics.monitor.azure.com/;ApplicationId=ff3ae8d8-26c5-4100-ab92-7eb53497d2bf'
 
-const telemetryIdentitySchema = z.object({
-  revision: z.literal(1),
-  installationId: z.uuid(),
-})
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const parseTelemetryIdentity = (input: unknown): { revision: 1; installationId: string } | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const record = input as Record<string, unknown>
+  if (
+    record.revision !== 1 ||
+    typeof record.installationId !== 'string' ||
+    !UUID_PATTERN.test(record.installationId)
+  ) {
+    return null
+  }
+  return { revision: 1, installationId: record.installationId }
+}
 
 export interface StartupTelemetry {
   appName: string
@@ -102,21 +111,22 @@ export class TelemetryService {
 
   private async loadInstallationId(): Promise<string> {
     try {
-      const persisted = telemetryIdentitySchema.parse(
-        JSON.parse(await readFile(this.identityPath, 'utf8')),
+      const persisted = parseTelemetryIdentity(
+        JSON.parse(await readFile(this.identityPath, 'utf8')) as unknown,
       )
-      return persisted.installationId
+      if (persisted) return persisted.installationId
     } catch {
-      const identity = telemetryIdentitySchema.parse({ revision: 1, installationId: randomUUID() })
-      const temporaryPath = `${this.identityPath}.${randomUUID()}.tmp`
-      try {
-        await writeFile(temporaryPath, `${JSON.stringify(identity, null, 2)}\n`, 'utf8')
-        await rename(temporaryPath, this.identityPath)
-      } catch (error) {
-        await unlink(temporaryPath).catch(() => undefined)
-        throw error
-      }
-      return identity.installationId
+      // Missing or corrupted telemetry identity file; regenerate below.
     }
+    const identity = { revision: 1 as const, installationId: randomUUID() }
+    const temporaryPath = `${this.identityPath}.${randomUUID()}.tmp`
+    try {
+      await writeFile(temporaryPath, `${JSON.stringify(identity, null, 2)}\n`, 'utf8')
+      await rename(temporaryPath, this.identityPath)
+    } catch (error) {
+      await unlink(temporaryPath).catch(() => undefined)
+      throw error
+    }
+    return identity.installationId
   }
 }

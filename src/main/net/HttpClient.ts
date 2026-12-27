@@ -127,5 +127,16 @@ export const sendAndDrain = async (
       response.status,
     )
   }
-  await response.text()
+  if (!response.body) {
+    await response.text()
+    return
+  }
+  const reader = response.body.getReader()
+  try {
+    while (!(await reader.read()).done) {
+      // Drain stream without buffering chunks in memory.
+    }
+  } finally {
+    reader.releaseLock()
+  }
 }

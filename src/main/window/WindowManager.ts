@@ -73,6 +73,10 @@ export class WindowManager {
         sandbox: true,
         webSecurity: true,
         spellcheck: false,
+        webgl: false,
+        enableWebSQL: false,
+        v8CacheOptions: 'none',
+        backgroundThrottling: true,
         devTools: !app.isPackaged,
       },
     })

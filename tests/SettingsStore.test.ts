@@ -36,5 +36,17 @@ describe('SettingsStore', () => {
     expect(reloaded.theme).toBe('dark')
     expect(reloaded.uiLanguage).toBe('tr')
     expect(reloaded.accentColor).toBe('purple')
+
+    reloaded.theme = 'light'
+    const fromCache = await store.loadSettings()
+    expect(fromCache.theme).toBe('dark')
+
+    await writeFile(
+      join(dir, 'settings.json'),
+      JSON.stringify({ ...fromCache, theme: 'light' }, null, 2),
+      'utf8',
+    )
+    const invalidated = await store.loadSettings()
+    expect(invalidated.theme).toBe('light')
   })
 })
