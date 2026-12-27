@@ -94,6 +94,7 @@ export class TelemetryService {
         },
       }),
     })
+    await response.body?.cancel().catch(() => undefined)
     if (!response.ok) {
       throw new Error(`Application Insights ingestion failed with HTTP ${response.status}.`)
     }

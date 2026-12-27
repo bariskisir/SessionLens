@@ -169,8 +169,10 @@ describe('UpdateService, TelemetryService, and IpcChannel', () => {
       },
     )
     updater.initialize((event) => events.push(event))
+    expect(updater.getState()).toEqual({ state: 'idle' })
     await updater.checkForUpdates()
     expect(events.map((event) => event.state)).toEqual(['checking', 'available', 'downloaded'])
+    expect(updater.getState()).toMatchObject({ state: 'downloaded', version: '1.6.0' })
   })
 
   it('tracks startup telemetry once when enabled and skips when disabled', async () => {

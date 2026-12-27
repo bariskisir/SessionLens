@@ -182,36 +182,41 @@ const normalizeIconLayout = (layout: TrayIconLayoutSettings): TrayIconLayoutSett
   return { mode, bars }
 }
 
+const DESCRIPTOR_BY_ID = new Map(PROVIDER_CATALOG.map((entry) => [entry.id, entry]))
+const DESCRIPTOR_BY_NAME = new Map(PROVIDER_CATALOG.map((entry) => [entry.name, entry]))
+
 export const mergeRegisteredProviders = (providers: ProviderSettings[]): ProviderSettings[] => {
-  const merged = providers
-    .map((provider) => {
-      const descriptor = PROVIDER_CATALOG.find(
-        (entry) => entry.id === provider.id || entry.name === provider.name,
-      )
-      return normalizeProvider(provider, descriptor ?? null)
-    })
-    .filter(
-      (provider, index, all) =>
-        all.findIndex((entry) => (entry.id ?? entry.name) === (provider.id ?? provider.name)) ===
-        index,
-    )
+  const merged: ProviderSettings[] = []
+  const seenKeys = new Set<string>()
+  const seenIds = new Set<string>()
+  const seenNames = new Set<string>()
+
+  for (const provider of providers) {
+    const descriptor =
+      (provider.id ? DESCRIPTOR_BY_ID.get(provider.id) : undefined) ??
+      DESCRIPTOR_BY_NAME.get(provider.name) ??
+      null
+    const normalized = normalizeProvider(provider, descriptor)
+    const key = normalized.id ?? normalized.name
+    if (seenKeys.has(key)) continue
+    seenKeys.add(key)
+    if (normalized.id) seenIds.add(normalized.id)
+    seenNames.add(normalized.name)
+    merged.push(normalized)
+  }
 
   for (const descriptor of PROVIDER_CATALOG) {
-    const exists = merged.some(
-      (provider) => provider.id === descriptor.id || provider.name === descriptor.name,
-    )
-    if (!exists) {
-      merged.push({
-        name: descriptor.name,
-        type: descriptor.authKind,
-        credential: descriptor.credentialEnvVar,
-        apiKey: null,
-        enabled: false,
-        refreshToken: true,
-        id: descriptor.id,
-        startWindowAfterReset: descriptor.capabilities.warmWindow,
-      })
-    }
+    if (seenIds.has(descriptor.id) || seenNames.has(descriptor.name)) continue
+    merged.push({
+      name: descriptor.name,
+      type: descriptor.authKind,
+      credential: descriptor.credentialEnvVar,
+      apiKey: null,
+      enabled: false,
+      refreshToken: true,
+      id: descriptor.id,
+      startWindowAfterReset: descriptor.capabilities.warmWindow,
+    })
   }
 
   return merged

@@ -37,26 +37,48 @@ export const removeIpcHandlers = (): void => {
   ipcMain.removeAllListeners(IpcChannel.LogWrite)
 }
 
-export const registerIpc = (window: BrowserWindow, services: IpcServices): void => {
+export const attachWindowIpcEvents = (window: BrowserWindow): void => {
+  const sendMaximized = (maximized: boolean): void => {
+    if (!window.isDestroyed()) window.webContents.send(IpcChannel.WindowMaximizedChanged, maximized)
+  }
+  window.on('maximize', () => sendMaximized(true))
+  window.on('unmaximize', () => sendMaximized(false))
+}
+
+export const registerIpc = (
+  windowTarget: BrowserWindow | (() => BrowserWindow | null),
+  services: IpcServices,
+): void => {
   removeIpcHandlers()
 
-  const assertSender = (sender: WebContents): void => {
-    if (sender.id !== window.webContents.id) throw new Error('Untrusted IPC sender.')
+  const getWindow = typeof windowTarget === 'function' ? windowTarget : () => windowTarget
+
+  const assertSender = (sender: WebContents): BrowserWindow => {
+    const window = getWindow()
+    if (!window || window.isDestroyed() || sender.id !== window.webContents.id) {
+      throw new Error('Untrusted IPC sender.')
+    }
+    return window
   }
 
   const send = <T>(channel: IpcChannel, payload: T): void => {
-    if (!window.isDestroyed()) window.webContents.send(channel, payload)
+    const window = getWindow()
+    if (window && !window.isDestroyed()) window.webContents.send(channel, payload)
   }
 
   services.updater.initialize((event: UpdateStateEvent) => send(IpcChannel.UpdateState, event))
-  window.on('maximize', () => send(IpcChannel.WindowMaximizedChanged, true))
-  window.on('unmaximize', () => send(IpcChannel.WindowMaximizedChanged, false))
+  if (typeof windowTarget !== 'function') attachWindowIpcEvents(windowTarget)
 
   ipcMain.handle(IpcChannel.AppBootstrap, async (event) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     const settings = await services.settingsStore.loadSettings()
     window.setAlwaysOnTop(settings.alwaysOnTop)
     window.webContents.setZoomFactor(settings.pageZoom)
+
+    const updateState = services.updater.getState()
+    if (updateState.state !== 'idle') {
+      send(IpcChannel.UpdateState, updateState)
+    }
 
     const environmentApiKeys: Record<string, string> = {}
     for (const descriptor of PROVIDER_CATALOG) {
@@ -75,7 +97,7 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
   })
 
   ipcMain.handle(IpcChannel.SettingsSave, async (event, input: unknown) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     const patch = settingsPatchSchema.parse(input)
     if (process.platform === 'win32' && patch.startOnStartup === true) {
       patch.showTrayIcon = true
@@ -84,8 +106,10 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
     if (patch.startOnStartup !== undefined) {
       configureStartOnLogin(app, process.platform, savedSettings.startOnStartup)
     }
-    window.setAlwaysOnTop(savedSettings.alwaysOnTop)
-    window.webContents.setZoomFactor(savedSettings.pageZoom)
+    if (!window.isDestroyed()) {
+      window.setAlwaysOnTop(savedSettings.alwaysOnTop)
+      window.webContents.setZoomFactor(savedSettings.pageZoom)
+    }
     services.tray.applySettings(savedSettings)
     services.tray.setTooltipScale(savedSettings.visual.scale)
     services.logger.setLevel(savedSettings.logLevel)
@@ -99,18 +123,18 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
   })
 
   ipcMain.handle(IpcChannel.WindowAlwaysOnTop, (event, enabled: unknown) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     if (typeof enabled !== 'boolean') throw new Error('Invalid window preference.')
     window.setAlwaysOnTop(enabled)
   })
 
   ipcMain.handle(IpcChannel.WindowMinimize, (event) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     window.minimize()
   })
 
   ipcMain.handle(IpcChannel.WindowToggleMaximize, (event) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     if (window.isMaximized()) {
       window.unmaximize()
       return false
@@ -120,17 +144,17 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
   })
 
   ipcMain.handle(IpcChannel.WindowClose, (event) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     window.close()
   })
 
   ipcMain.handle(IpcChannel.WindowIsMaximized, (event) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     return window.isMaximized()
   })
 
   ipcMain.handle(IpcChannel.ThemeSet, (event, theme: unknown) => {
-    assertSender(event.sender)
+    const window = assertSender(event.sender)
     if (theme !== 'light' && theme !== 'dark') throw new Error('Invalid theme.')
     services.tray.setResolvedTheme(theme)
     window.setBackgroundColor(theme === 'dark' ? '#141416' : '#f8f8fa')

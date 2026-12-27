@@ -22,6 +22,8 @@ export class WindowManager {
   private readonly statePath: string
   private state: PersistedWindowState | null = null
   private stateSaveTimer: ReturnType<typeof setTimeout> | null = null
+  private revealFallbackTimer: ReturnType<typeof setTimeout> | null = null
+  private healthCheckTimer: ReturnType<typeof setTimeout> | null = null
   private logger: AppLogger | null = null
 
   public constructor(dataRoot: string) {
@@ -70,8 +72,8 @@ export class WindowManager {
         nodeIntegration: false,
         sandbox: true,
         webSecurity: true,
+        spellcheck: false,
         devTools: !app.isPackaged,
-        partition: `${app.name}-profile`,
       },
     })
 
@@ -111,12 +113,20 @@ export class WindowManager {
       window.once('ready-to-show', revealWindow)
     }
 
-    window.webContents.on('did-finish-load', () =>
-      setTimeout(revealWindow, REVEAL_WINDOW_FALLBACK_MS),
-    )
+    window.webContents.on('did-finish-load', () => {
+      if (this.revealFallbackTimer) clearTimeout(this.revealFallbackTimer)
+      this.revealFallbackTimer = setTimeout(() => {
+        this.revealFallbackTimer = null
+        revealWindow()
+      }, REVEAL_WINDOW_FALLBACK_MS)
+    })
     window.once('closed', () => {
       if (this.stateSaveTimer) clearTimeout(this.stateSaveTimer)
       this.stateSaveTimer = null
+      if (this.revealFallbackTimer) clearTimeout(this.revealFallbackTimer)
+      this.revealFallbackTimer = null
+      if (this.healthCheckTimer) clearTimeout(this.healthCheckTimer)
+      this.healthCheckTimer = null
       if (this.mainWindow === window) this.mainWindow = null
     })
 
@@ -208,7 +218,11 @@ export class WindowManager {
       })
     })
     window.webContents.on('did-finish-load', () => {
-      setTimeout(() => void this.verifyRendererMounted(window, logger), HEALTH_CHECK_DELAY_MS)
+      if (this.healthCheckTimer) clearTimeout(this.healthCheckTimer)
+      this.healthCheckTimer = setTimeout(() => {
+        this.healthCheckTimer = null
+        void this.verifyRendererMounted(window, logger)
+      }, HEALTH_CHECK_DELAY_MS)
     })
   }
 

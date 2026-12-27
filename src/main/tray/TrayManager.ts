@@ -12,6 +12,7 @@ import {
   app,
   type BrowserWindow,
   Menu,
+  type NativeImage,
   Notification,
   nativeImage,
   nativeTheme,
@@ -30,6 +31,25 @@ import {
 
 type TraySettings = Pick<AppSettings, 'showTrayIcon' | 'minimizeToTrayOnClose'> &
   Partial<Pick<AppSettings, 'visual' | 'theme'>>
+
+export interface TrayWindowHost {
+  showWindow(): void | Promise<void>
+  showSettings(): void | Promise<void>
+}
+
+const isTrayWindowHost = (target: BrowserWindow | TrayWindowHost): target is TrayWindowHost =>
+  typeof (target as Partial<TrayWindowHost>).showWindow === 'function' &&
+  typeof (target as Partial<TrayWindowHost>).showSettings === 'function'
+
+const iconBarsKey = (bars: IconBar[]): string => {
+  if (bars.length === 0 || bars.every((bar) => bar.provider === 'None')) return 'default'
+  return bars
+    .map(
+      (bar) =>
+        `${bar.provider}:${bar.weight}:${bar.usedPercent === null ? 'n' : bar.usedPercent.toFixed(1)}`,
+    )
+    .join('|')
+}
 
 const TOP_PANEL_DESKTOPS = /(gnome|unity|pantheon|budgie|xfce|mate)/i
 
@@ -61,6 +81,8 @@ export class TrayManager {
   private tray: Tray | null = null
   private nativeTooltipSuppression: NativeTooltipSuppressionHandle | null = null
   private tooltip: TooltipWindow | null = null
+  private defaultImageCache: NativeImage | null = null
+  private lastRenderedIconKey: string | null = null
   private lastUsageBars: IconBar[] = []
   private lastTooltipData: { cards: TooltipCard[]; scale: number } = { cards: [], scale: 100 }
   private readonly activeNotifications = new Set<Notification>()
@@ -77,7 +99,7 @@ export class TrayManager {
   }
 
   public constructor(
-    private readonly window: BrowserWindow,
+    private readonly windowTarget: BrowserWindow | TrayWindowHost,
     settings: TraySettings,
     private readonly logger: AppLogger,
     private readonly platform: NodeJS.Platform = process.platform,
@@ -119,12 +141,15 @@ export class TrayManager {
   public setUsage(bars: IconBar[]): void {
     this.lastUsageBars = bars
     if (!this.tray) return
+    const nextKey = iconBarsKey(bars)
+    if (nextKey === this.lastRenderedIconKey) return
     try {
       const image =
-        bars.length === 0 || bars.every((bar) => bar.provider === 'None')
+        nextKey === 'default'
           ? this.defaultTrayImage()
           : nativeImage.createFromBuffer(renderTrayIconPng(bars))
       this.tray.setImage(image)
+      this.lastRenderedIconKey = nextKey
     } catch (error) {
       this.logger.error('TrayManager', 'Usage tray icon could not be rendered.', error)
     }
@@ -147,6 +172,10 @@ export class TrayManager {
     this.refreshUsage = handler
   }
 
+  public hasTrayIcon(): boolean {
+    return this.tray !== null
+  }
+
   public shouldMinimizeOnClose(): boolean {
     return !this.quitting && this.settings.minimizeToTrayOnClose && this.tray !== null
   }
@@ -157,6 +186,12 @@ export class TrayManager {
     notification.on('click', () => {
       this.logger.info('TrayManager', 'Notification read and dismissed.', { body: message })
       this.removeNotification(notification)
+    })
+    notification.once?.('close', () => {
+      this.activeNotifications.delete(notification)
+    })
+    notification.once?.('failed', () => {
+      this.activeNotifications.delete(notification)
     })
     this.activeNotifications.add(notification)
     notification.show()
@@ -195,6 +230,7 @@ export class TrayManager {
     try {
       const tray = new Tray(this.defaultTrayImage())
       this.tray = tray
+      this.lastRenderedIconKey = 'default'
       if (this.platform === 'win32') {
         this.nativeTooltipSuppression = this.suppressNativeTooltip(this.logger)
       }
@@ -214,7 +250,6 @@ export class TrayManager {
       })
       tray.on('mouse-enter', () => tooltip.show())
       tray.on('mouse-leave', () => tooltip.hide())
-      tooltip.preload()
     } catch (error) {
       this.logger.error('TrayManager', 'System tray icon could not be created.', error)
       this.nativeTooltipSuppression?.dispose()
@@ -264,26 +299,40 @@ export class TrayManager {
   }
 
   private showWindow(): void {
-    if (this.window.isDestroyed()) return
-    if (this.window.isMinimized()) this.window.restore()
-    this.window.show()
-    this.window.focus()
+    if (isTrayWindowHost(this.windowTarget)) {
+      void Promise.resolve(this.windowTarget.showWindow()).catch((error: unknown) => {
+        this.logger.error('TrayManager', 'Application window could not be opened.', error)
+      })
+      return
+    }
+    if (this.windowTarget.isDestroyed()) return
+    if (this.windowTarget.isMinimized()) this.windowTarget.restore()
+    this.windowTarget.show()
+    this.windowTarget.focus()
   }
 
   private showSettings(): void {
+    if (isTrayWindowHost(this.windowTarget)) {
+      void Promise.resolve(this.windowTarget.showSettings()).catch((error: unknown) => {
+        this.logger.error('TrayManager', 'Application settings could not be opened.', error)
+      })
+      return
+    }
     this.showWindow()
-    if (!this.window.isDestroyed()) {
-      this.window.webContents.send(IpcChannel.SettingsOpenRequested)
+    if (!this.windowTarget.isDestroyed()) {
+      this.windowTarget.webContents.send(IpcChannel.SettingsOpenRequested)
     }
   }
 
-  private defaultTrayImage() {
+  private defaultTrayImage(): NativeImage {
+    if (this.defaultImageCache) return this.defaultImageCache
     const iconPath = app.isPackaged
       ? join(process.resourcesPath, 'icon.png')
       : join(app.getAppPath(), 'build', 'icon.png')
     const sourceImage = nativeImage.createFromPath(iconPath)
     if (sourceImage.isEmpty()) throw new Error(`Tray icon could not be read from ${iconPath}.`)
-    return sourceImage.resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE })
+    this.defaultImageCache = sourceImage.resize({ width: TRAY_ICON_SIZE, height: TRAY_ICON_SIZE })
+    return this.defaultImageCache
   }
 
   private destroyTrayIcon(): void {
@@ -293,5 +342,7 @@ export class TrayManager {
     this.tray = null
     this.tooltip?.dispose()
     this.tooltip = null
+    this.defaultImageCache = null
+    this.lastRenderedIconKey = null
   }
 }

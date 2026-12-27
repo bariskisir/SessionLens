@@ -89,6 +89,7 @@ export const selectWindowsInstaller = (
 
 export class GitHubReleaseClient {
   private cachedRelease: { release: GitHubRelease; expiresAt: number } | null = null
+  private cacheEvictionTimer: ReturnType<typeof setTimeout> | null = null
   private latestReleaseRequest: Promise<GitHubRelease> | null = null
 
   public constructor(private readonly fetcher: Fetcher = httpFetch) {}
@@ -101,6 +102,12 @@ export class GitHubReleaseClient {
     try {
       const release = await this.latestReleaseRequest
       this.cachedRelease = { release, expiresAt: Date.now() + RELEASE_CACHE_DURATION_MS }
+      if (this.cacheEvictionTimer) clearTimeout(this.cacheEvictionTimer)
+      this.cacheEvictionTimer = setTimeout(() => {
+        this.cachedRelease = null
+        this.cacheEvictionTimer = null
+      }, RELEASE_CACHE_DURATION_MS)
+      this.cacheEvictionTimer.unref?.()
       return release
     } finally {
       this.latestReleaseRequest = null

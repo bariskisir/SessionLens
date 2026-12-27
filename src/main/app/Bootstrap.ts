@@ -1,8 +1,9 @@
+import { setFlagsFromString } from 'node:v8'
 import { APP_ID, APP_NAME } from '@shared/appInfo'
 import { IpcChannel } from '@shared/ipc'
 import type { NotificationLevel } from '@shared/types'
-import { app, BrowserWindow, Menu, Notification } from 'electron'
-import { registerIpc } from '../ipc/registerIpc'
+import { app, type BrowserWindow, Menu, Notification } from 'electron'
+import { attachWindowIpcEvents, registerIpc } from '../ipc/registerIpc'
 import { Logger } from '../logging/Logger'
 import { NotificationService } from '../notifications/NotificationService'
 import { probeConfiguredProviderIds } from '../providers/core/CredentialProbe'
@@ -20,10 +21,22 @@ import { configureStartOnLogin, isHiddenStartupLaunch } from './Startup'
 import { repairToastActivatorLaunchPaths } from './ToastActivatorRepair'
 
 export const runApplication = (): void => {
+  try {
+    setFlagsFromString('--optimize-for-size')
+  } catch {
+    // Ignore unsupported V8 flags on non-standard runtimes.
+  }
+
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
   app.commandLine.appendSwitch('wm-window-animations-disabled')
   app.commandLine.appendSwitch('disable-gpu')
   app.commandLine.appendSwitch('disable-direct-composition')
+  app.commandLine.appendSwitch('disable-http-cache')
+  app.commandLine.appendSwitch('disable-background-networking')
+  app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --optimize-for-size')
+  if (process.platform !== 'darwin') {
+    app.commandLine.appendSwitch('in-process-gpu')
+  }
   app.disableHardwareAcceleration()
   app.setName(APP_NAME)
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
@@ -37,12 +50,16 @@ export const runApplication = (): void => {
   const telemetry = new TelemetryService(paths.dataRoot)
   const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
+  let activeSettingsStore: SettingsStore | null = null
   let activeLogger: Logger | null = null
   let activeTray: TrayManager | null = null
   let activeScheduler: UsageScheduler | null = null
+  let pendingWindowCreation: Promise<BrowserWindow> | null = null
+  let quitting = false
   const fallbackNotifications = new Set<Notification>()
 
   const dismissToast = (notification: Notification): void => {
+    fallbackNotifications.delete(notification)
     try {
       notification.close()
     } catch (error) {
@@ -55,6 +72,12 @@ export const runApplication = (): void => {
       if (activeTray?.showNotification(level, message)) return
       const notification = new Notification({ body: message, silent: false })
       notification.on('click', () => dismissToast(notification))
+      notification.once('close', () => {
+        fallbackNotifications.delete(notification)
+      })
+      notification.once('failed', () => {
+        fallbackNotifications.delete(notification)
+      })
       fallbackNotifications.add(notification)
       notification.show()
     } catch (error) {
@@ -62,9 +85,65 @@ export const runApplication = (): void => {
     }
   }
 
-  const openApplicationWindow = async (startHidden = false): Promise<void> => {
+  const focusWindow = (window: BrowserWindow, openSettings: boolean): void => {
+    if (window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    if (openSettings) window.webContents.send(IpcChannel.SettingsOpenRequested)
+  }
+
+  const ensureMainWindow = async (openSettings = false): Promise<BrowserWindow | null> => {
+    const existing = windowManager.getMainWindow()
+    if (existing) {
+      focusWindow(existing, openSettings)
+      return existing
+    }
+
+    if (pendingWindowCreation) {
+      const window = await pendingWindowCreation
+      focusWindow(window, openSettings)
+      return window
+    }
+
+    const settingsStore = activeSettingsStore
+    const logger = activeLogger
+    if (!settingsStore || !logger) return null
+
+    const creation = (async (): Promise<BrowserWindow> => {
+      const settings = await settingsStore.loadSettings()
+      const window = await windowManager.createWindow(
+        logger,
+        true,
+        false,
+        resolveTooltipTheme(settings.theme),
+      )
+      window.setAlwaysOnTop(settings.alwaysOnTop)
+      attachWindowIpcEvents(window)
+      window.once('closed', () => {
+        if (!quitting && !activeTray?.shouldMinimizeOnClose() && process.platform !== 'darwin') {
+          app.quit()
+        }
+      })
+      return window
+    })()
+
+    pendingWindowCreation = creation
+    try {
+      const window = await creation
+      if (openSettings && !window.isDestroyed()) {
+        window.webContents.send(IpcChannel.SettingsOpenRequested)
+      }
+      return window
+    } finally {
+      if (pendingWindowCreation === creation) pendingWindowCreation = null
+    }
+  }
+
+  const initializeApplication = async (startHidden = false): Promise<void> => {
     const settingsStore = new SettingsStore(paths.dataRoot, probeConfiguredProviderIds)
     await settingsStore.initialize()
+    activeSettingsStore = settingsStore
     const settings = await settingsStore.loadSettings()
     configureStartOnLogin(app, process.platform, settings.startOnStartup)
 
@@ -93,17 +172,20 @@ export const runApplication = (): void => {
     const updater = new UpdateService(logger)
     updater.applySettings(settings)
 
-    const window = await windowManager.createWindow(
-      logger,
-      !startHidden,
-      settings.startMinimized,
-      resolveTooltipTheme(settings.theme),
-    )
-    window.setAlwaysOnTop(settings.alwaysOnTop)
-
     activeTray?.dispose()
     const tray = new TrayManager(
-      window,
+      {
+        showWindow: () => {
+          void ensureMainWindow(false).catch((error: unknown) => {
+            logger.error('Application', 'Application window could not be opened.', error)
+          })
+        },
+        showSettings: () => {
+          void ensureMainWindow(true).catch((error: unknown) => {
+            logger.error('Application', 'Application settings could not be opened.', error)
+          })
+        },
+      },
       startHidden ? { ...settings, showTrayIcon: true } : settings,
       logger,
     )
@@ -123,28 +205,32 @@ export const runApplication = (): void => {
       logger,
       emitNativeNotification,
       (event) => {
-        if (!window.isDestroyed()) window.webContents.send(IpcChannel.UsageSnapshotChanged, event)
+        const window = windowManager.getMainWindow()
+        if (window) window.webContents.send(IpcChannel.UsageSnapshotChanged, event)
       },
       warmup,
     )
     activeScheduler = scheduler
     tray.setRefreshHandler(() => scheduler.requestManualRefresh())
 
-    window.on('close', (event) => {
-      if (!tray.shouldMinimizeOnClose()) return
-      event.preventDefault()
-      window.hide()
+    registerIpc(() => windowManager.getMainWindow(), {
+      settingsStore,
+      tray,
+      updater,
+      logger,
+      usage: scheduler,
     })
 
-    registerIpc(window, { settingsStore, tray, updater, logger, usage: scheduler })
+    const shouldStartHidden = (startHidden || settings.startMinimized) && tray.hasTrayIcon()
+    if (!shouldStartHidden) {
+      await ensureMainWindow(false)
+    } else {
+      logger.info('Application', 'Session Lens started hidden in the system tray.')
+    }
 
     void scheduler.start().catch((error: unknown) => {
       logger.error('Application', 'Usage refresh loop failed.', error)
     })
-
-    if (startHidden) {
-      logger.info('Application', 'Session Lens started hidden in the system tray.')
-    }
 
     logger.info('Application', 'Session Lens desktop started.', {
       version: app.getVersion(),
@@ -171,21 +257,19 @@ export const runApplication = (): void => {
   }
 
   app.on('second-instance', (_event, argv) => {
-    const window = windowManager.getMainWindow()
-    if (!window) return
     if (isHiddenStartupLaunch(argv)) return
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
+    void ensureMainWindow(false).catch((error: unknown) => {
+      activeLogger?.error('Application', 'Application window could not be reopened.', error)
+    })
   })
 
   void app
     .whenReady()
     .then(async () => {
-      await openApplicationWindow(isHiddenStartupLaunch(process.argv))
+      await initializeApplication(isHiddenStartupLaunch(process.argv))
       app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
-          void openApplicationWindow().catch((error: unknown) => {
+        if (!windowManager.getMainWindow()) {
+          void ensureMainWindow(false).catch((error: unknown) => {
             activeLogger?.error('Application', 'Application window could not be reopened.', error)
           })
         }
@@ -197,6 +281,7 @@ export const runApplication = (): void => {
     })
 
   app.on('before-quit', () => {
+    quitting = true
     activeScheduler?.stop()
     activeTray?.prepareToQuit()
     for (const notification of fallbackNotifications) dismissToast(notification)
@@ -204,6 +289,6 @@ export const runApplication = (): void => {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    if (process.platform !== 'darwin' && !activeTray?.hasTrayIcon()) app.quit()
   })
 }

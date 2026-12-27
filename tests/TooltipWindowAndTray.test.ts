@@ -132,6 +132,7 @@ vi.mock('electron', () => ({
 
 import type { BrowserWindow } from 'electron'
 import type { AppLogger } from '../src/main/logging/Logger'
+import { TooltipWindow } from '../src/main/tray/TooltipWindow'
 import { resolveTooltipSide, resolveTooltipTheme, TrayManager } from '../src/main/tray/TrayManager'
 
 const createLogger = (): AppLogger => ({
@@ -194,14 +195,17 @@ describe('TrayManager and live TooltipWindow refresh', () => {
     )
 
     const tray = mocks.state.createdTrays[0]
-    const tooltip = mocks.state.createdWindows[1]
     expect(tray).toBeDefined()
-    expect(tooltip).toBeDefined()
-    if (!tray || !tooltip) return
+    expect(mocks.state.createdWindows).toHaveLength(1)
+    if (!tray) return
 
     manager.setTooltip([sampleCard(25)], 110)
     tray.emit('mouse-enter')
     await flushAsync()
+
+    const tooltip = mocks.state.createdWindows[1]
+    expect(tooltip).toBeDefined()
+    if (!tooltip) return
 
     expect(tooltip.isVisible()).toBe(true)
     expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
@@ -227,10 +231,86 @@ describe('TrayManager and live TooltipWindow refresh', () => {
 
     tray.emit('mouse-leave')
     expect(tooltip.isVisible()).toBe(false)
+    expect(tooltip.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
 
     manager.setTooltip([sampleCard(75)], 130)
     await flushAsync()
     expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(3)
+    manager.dispose()
+  })
+
+  it('destroys hidden tooltip window after idle timeout and recreates it on next hover', async () => {
+    vi.useFakeTimers()
+    try {
+      const tooltip = new TooltipWindow(
+        'above',
+        () => ({ x: 1800, y: 1040, width: 24, height: 24 }),
+        createLogger(),
+        'dark',
+        5_000,
+      )
+      tooltip.updateData([sampleCard(30)], 100)
+      expect(mocks.state.createdWindows).toHaveLength(0)
+
+      tooltip.show()
+      await vi.advanceTimersByTimeAsync(0)
+      const firstWindow = mocks.state.createdWindows[0]
+      expect(firstWindow).toBeDefined()
+      expect(firstWindow?.isVisible()).toBe(true)
+
+      tooltip.hide()
+      expect(firstWindow?.isVisible()).toBe(false)
+      expect(firstWindow?.isDestroyed()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(4_999)
+      expect(firstWindow?.isDestroyed()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(firstWindow?.isDestroyed()).toBe(true)
+
+      tooltip.show()
+      await vi.advanceTimersByTimeAsync(0)
+      const secondWindow = mocks.state.createdWindows[1]
+      expect(secondWindow).toBeDefined()
+      expect(secondWindow?.isVisible()).toBe(true)
+
+      tooltip.dispose()
+      expect(secondWindow?.isDestroyed()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('skips redundant tray icon renders and delegates window opening to TrayWindowHost', () => {
+    const showWindow = vi.fn()
+    const showSettings = vi.fn()
+    const manager = new TrayManager(
+      { showWindow, showSettings },
+      { showTrayIcon: true, minimizeToTrayOnClose: true },
+      createLogger(),
+      'win32',
+    )
+    const tray = mocks.state.createdTrays[0]
+    expect(tray).toBeDefined()
+    expect(manager.hasTrayIcon()).toBe(true)
+    if (!tray) return
+
+    manager.setUsage([{ provider: 'Codex', weight: 1, usedPercent: 45 }])
+    manager.setUsage([{ provider: 'Codex', weight: 1, usedPercent: 45 }])
+    expect(tray.setImage).toHaveBeenCalledTimes(1)
+
+    manager.setUsage([{ provider: 'Codex', weight: 1, usedPercent: 55 }])
+    expect(tray.setImage).toHaveBeenCalledTimes(2)
+
+    tray.emit('click')
+    expect(showWindow).toHaveBeenCalledTimes(1)
+
+    const settingsItem = mocks.state.lastMenuTemplate.find((item) => item.label === 'Settings')
+    settingsItem?.click?.()
+    expect(showSettings).toHaveBeenCalledTimes(1)
+
+    manager.dispose()
+    expect(manager.hasTrayIcon()).toBe(false)
   })
 
   it('exposes the Usage menu entry on Linux and hides tooltip when cards become empty', async () => {
@@ -248,16 +328,19 @@ describe('TrayManager and live TooltipWindow refresh', () => {
     )
 
     const tray = mocks.state.createdTrays[0]
-    const tooltip = mocks.state.createdWindows[1]
-    if (!tray || !tooltip) return
+    if (!tray) return
 
     manager.setTooltip([sampleCard(40)], 110)
     tray.emit('click')
     await flushAsync()
+    const tooltip = mocks.state.createdWindows[1]
+    expect(tooltip).toBeDefined()
+    if (!tooltip) return
     expect(tooltip.isVisible()).toBe(true)
 
     manager.setTooltip([], 110)
     expect(tooltip.isVisible()).toBe(false)
+    manager.dispose()
   })
 
   it('uses light tooltip theme in light mode and live-updates on theme changes', async () => {
@@ -274,12 +357,15 @@ describe('TrayManager and live TooltipWindow refresh', () => {
     )
 
     const tray = mocks.state.createdTrays[0]
-    const tooltip = mocks.state.createdWindows[1]
-    if (!tray || !tooltip) return
+    if (!tray) return
 
     manager.setTooltip([sampleCard(35)], 110)
     tray.emit('mouse-enter')
     await flushAsync()
+
+    const tooltip = mocks.state.createdWindows[1]
+    expect(tooltip).toBeDefined()
+    if (!tooltip) return
 
     expect(tooltip.isVisible()).toBe(true)
     expect(tooltip.webContents.executeJavaScript).toHaveBeenCalledTimes(1)

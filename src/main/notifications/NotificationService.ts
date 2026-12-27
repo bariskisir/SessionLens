@@ -75,6 +75,7 @@ export class NotificationService {
         chat_id: chatId,
         text: message,
       })
+      await response.body?.cancel().catch(() => undefined)
       if (!response.ok) {
         this.logger.warn('NotificationService', 'Telegram API returned an error.', {
           statusCode: response.status,
@@ -92,6 +93,7 @@ export class NotificationService {
         username: username || APP_NAME,
         avatar_url: DISCORD_AVATAR_URL,
       })
+      await response.body?.cancel().catch(() => undefined)
       if (!response.ok) {
         this.logger.warn('NotificationService', 'Discord webhook returned an error.', {
           statusCode: response.status,

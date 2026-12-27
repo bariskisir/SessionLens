@@ -65,6 +65,7 @@ const createRuntime = (): UpdateRuntime => ({
 
 export class UpdateService {
   private listener: ((event: UpdateStateEvent) => void) | null = null
+  private currentState: UpdateStateEvent = { state: 'idle' }
   private checkPromise: Promise<void> | null = null
   private downloadedInstallerPath: string | null = null
   private unattendedUpdatesEnabled = false
@@ -77,6 +78,10 @@ export class UpdateService {
 
   public initialize(listener: (event: UpdateStateEvent) => void): void {
     this.listener = listener
+  }
+
+  public getState(): UpdateStateEvent {
+    return this.currentState
   }
 
   public applySettings(settings: Pick<AppSettings, 'autoUpdate' | 'unattendedUpdates'>): void {
@@ -159,6 +164,7 @@ export class UpdateService {
   }
 
   private emit(event: UpdateStateEvent): void {
+    this.currentState = event
     this.listener?.(event)
   }
 }

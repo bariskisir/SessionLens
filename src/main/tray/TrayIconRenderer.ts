@@ -139,13 +139,16 @@ const crc32 = (data: Uint8Array): number => {
   return (crc ^ 0xffffffff) >>> 0
 }
 
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+const EMPTY_BUFFER = Buffer.alloc(0)
+
 const pngChunk = (type: string, data: Uint8Array): Buffer => {
-  const length = Buffer.alloc(4)
-  length.writeUInt32BE(data.length)
-  const typeBuffer = Buffer.from(type, 'ascii')
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(Buffer.concat([typeBuffer, Buffer.from(data)])))
-  return Buffer.concat([length, typeBuffer, Buffer.from(data), crc])
+  const chunk = Buffer.allocUnsafe(12 + data.length)
+  chunk.writeUInt32BE(data.length, 0)
+  chunk.write(type, 4, 4, 'ascii')
+  if (data.length > 0) chunk.set(data, 8)
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length)
+  return chunk
 }
 
 export const encodeRgbaPng = (size: number, pixels: Uint8Array): Buffer => {
@@ -158,17 +161,20 @@ export const encodeRgbaPng = (size: number, pixels: Uint8Array): Buffer => {
   ihdr[11] = 0
   ihdr[12] = 0
 
-  const raw = Buffer.alloc((size * 4 + 1) * size)
+  const stride = size * 4
+  const raw = Buffer.allocUnsafe((stride + 1) * size)
+  const pixelView = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength)
   for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0
-    Buffer.from(pixels).copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4)
+    const rowOffset = y * (stride + 1)
+    raw[rowOffset] = 0
+    pixelView.copy(raw, rowOffset + 1, y * stride, (y + 1) * stride)
   }
 
   return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    PNG_SIGNATURE,
     pngChunk('IHDR', ihdr),
     pngChunk('IDAT', deflateSync(raw)),
-    pngChunk('IEND', Buffer.alloc(0)),
+    pngChunk('IEND', EMPTY_BUFFER),
   ])
 }
 

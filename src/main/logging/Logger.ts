@@ -8,6 +8,14 @@ const MAX_LOG_SIZE_BYTES = 10 * 1024 * 1024
 const GENERAL_RETENTION_DAYS = 30
 const ERROR_RETENTION_DAYS = 60
 
+const LOG_LEVEL_RANK: Record<LogLevel, number> = {
+  error: 0,
+  warn: 1,
+  info: 2,
+  verbose: 3,
+  debug: 4,
+}
+
 type ElectronLogger = ReturnType<typeof electronLog.create>
 
 export interface AppLogger {
@@ -76,7 +84,15 @@ export class Logger implements AppLogger {
     logger.transports.console.format = '[{h}:{i}:{s}.{ms}] [{level}] {text}'
   }
 
+  private isEnabled(level: LogLevel): boolean {
+    if (this.level === null) return true
+    if (level === 'error') return true
+    if (level === 'warn' && this.level !== 'error') return true
+    return LOG_LEVEL_RANK[level] <= LOG_LEVEL_RANK[this.level]
+  }
+
   private write(level: LogLevel, module: string, message: string, details?: unknown): void {
+    if (!this.isEnabled(level)) return
     const detail = this.serializeDetails(details)
     const text = `[${module}] ${message}${detail ? ` | ${detail}` : ''}`
     this.callLogger(this.appLogger, level, text)

@@ -7,6 +7,7 @@ export type TooltipSide = 'above' | 'below'
 
 const TOOLTIP_MARGIN = 8
 const TOOLTIP_MEASURE_TIMEOUT_MS = 3_000
+export const DEFAULT_TOOLTIP_IDLE_DESTROY_MS = 30_000
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
@@ -32,6 +33,7 @@ export const withTimeout = <T>(promise: Promise<T>, timeoutMs: number): Promise<
 export class TooltipWindow {
   private window: BrowserWindow | null = null
   private loadPromise: Promise<BrowserWindow | null> | null = null
+  private idleDestroyTimer: ReturnType<typeof setTimeout> | null = null
   private data: { cards: TooltipCard[]; scale: number; theme: ResolvedTheme }
   private active = false
   private renderSequence = 0
@@ -42,12 +44,14 @@ export class TooltipWindow {
     private readonly resolveAnchor: () => Rectangle | null,
     private readonly logger: AppLogger,
     theme: ResolvedTheme = 'dark',
+    private readonly idleDestroyMs: number = DEFAULT_TOOLTIP_IDLE_DESTROY_MS,
   ) {
     this.data = { cards: [], scale: 100, theme }
   }
 
   public preload(): void {
     if (this.disposed) return
+    this.clearIdleDestroyTimer()
     void this.ensureWindow()
   }
 
@@ -95,6 +99,7 @@ export class TooltipWindow {
   public show(): void {
     if (this.disposed || !this.hasVisibleCards()) return
     this.active = true
+    this.clearIdleDestroyTimer()
     if (this.isVisible()) {
       this.raiseWindow()
       return
@@ -107,6 +112,8 @@ export class TooltipWindow {
     this.renderSequence += 1
     if (this.window && !this.window.isDestroyed()) {
       this.window.hide()
+      this.window.webContents.setBackgroundThrottling(true)
+      this.scheduleIdleDestroy()
     }
   }
 
@@ -141,6 +148,7 @@ export class TooltipWindow {
     if (this.disposed || !this.active || sequence !== this.renderSequence) return
 
     const context = this.resolveDisplayContext()
+    window.webContents.setBackgroundThrottling(false)
     let size: { width: number; height: number }
     try {
       size = await this.measure(window, context.maxWidth, context.maxHeight)
@@ -151,7 +159,13 @@ export class TooltipWindow {
     }
 
     if (this.window !== window || window.isDestroyed()) return
-    if (this.disposed || !this.active || sequence !== this.renderSequence) return
+    if (this.disposed || !this.active || sequence !== this.renderSequence) {
+      if (!this.active && !window.isVisible()) {
+        window.webContents.setBackgroundThrottling(true)
+        this.scheduleIdleDestroy()
+      }
+      return
+    }
 
     try {
       this.placeAndPresent(window, size, context)
@@ -207,11 +221,12 @@ export class TooltipWindow {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        spellcheck: false,
       },
     })
     window.setAlwaysOnTop(true, 'pop-up-menu')
     window.setIgnoreMouseEvents(true)
-    window.webContents.setBackgroundThrottling(false)
+    window.webContents.setBackgroundThrottling(true)
     window.webContents.on('render-process-gone', () => this.invalidateWindow(window))
     this.window = window
     return window
@@ -302,7 +317,25 @@ export class TooltipWindow {
     this.destroyWindow()
   }
 
+  private clearIdleDestroyTimer(): void {
+    if (this.idleDestroyTimer) {
+      clearTimeout(this.idleDestroyTimer)
+      this.idleDestroyTimer = null
+    }
+  }
+
+  private scheduleIdleDestroy(): void {
+    this.clearIdleDestroyTimer()
+    if (this.disposed || this.idleDestroyMs <= 0 || !this.window) return
+    this.idleDestroyTimer = setTimeout(() => {
+      this.idleDestroyTimer = null
+      if (!this.active && !this.isVisible()) this.destroyWindow()
+    }, this.idleDestroyMs)
+    this.idleDestroyTimer.unref?.()
+  }
+
   private destroyWindow(): void {
+    this.clearIdleDestroyTimer()
     const window = this.window
     this.window = null
     this.loadPromise = null
