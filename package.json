@@ -1,6 +1,6 @@
 {
   "name": "session-lens",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Session Lens desktop application",
   "main": "./out/main/index.js",
   "author": "bariskisir",

@@ -253,7 +253,6 @@ export class TrayManager {
       })
       tray.on('mouse-enter', () => tooltip.show())
       tray.on('mouse-leave', () => tooltip.hide())
-      tooltip.preload()
     } catch (error) {
       this.logger.error('TrayManager', 'System tray icon could not be created.', error)
       this.nativeTooltipSuppression?.dispose()
