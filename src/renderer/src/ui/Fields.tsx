@@ -1,6 +1,114 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import styles from './Field.module.css'
+
+const TEXT_COMMIT_DELAY_MS = 450
+const NUMBER_COMMIT_DELAY_MS = 600
+
+interface UseDraftTextOptions {
+  value: string
+  normalize?: ((value: string) => string) | undefined
+  onChange?: ((value: string) => void) | undefined
+}
+
+const useDraftText = ({ value, normalize, onChange }: UseDraftTextOptions) => {
+  const [draft, setDraft] = useState(value)
+  const focusedRef = useRef(false)
+  const dirtyRef = useRef(false)
+  const draftRef = useRef(value)
+  const valueRef = useRef(value)
+  const normalizeRef = useRef(normalize)
+  const onChangeRef = useRef(onChange)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  valueRef.current = value
+  normalizeRef.current = normalize
+  onChangeRef.current = onChange
+
+  const clearTimer = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!focusedRef.current) {
+      setDraft(value)
+      draftRef.current = value
+      dirtyRef.current = false
+    }
+  }, [value])
+
+  const commit = useCallback(
+    (syncDraft: boolean): void => {
+      clearTimer()
+      const current = draftRef.current
+      const normalized = normalizeRef.current ? normalizeRef.current(current) : current
+      if (syncDraft) {
+        setDraft(normalized)
+        draftRef.current = normalized
+      }
+      if (!dirtyRef.current && normalized === valueRef.current) return
+      dirtyRef.current = false
+      if (normalized !== valueRef.current) {
+        onChangeRef.current?.(normalized)
+      }
+    },
+    [clearTimer],
+  )
+
+  useEffect(() => {
+    return () => {
+      clearTimer()
+      if (!dirtyRef.current) return
+      const normalized = normalizeRef.current
+        ? normalizeRef.current(draftRef.current)
+        : draftRef.current
+      dirtyRef.current = false
+      if (normalized !== valueRef.current) {
+        onChangeRef.current?.(normalized)
+      }
+    }
+  }, [clearTimer])
+
+  const handleFocus = (): void => {
+    focusedRef.current = true
+  }
+
+  const handleChange = (next: string): void => {
+    setDraft(next)
+    draftRef.current = next
+    dirtyRef.current = true
+    clearTimer()
+    if (!onChangeRef.current) return
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      commit(false)
+    }, TEXT_COMMIT_DELAY_MS)
+  }
+
+  const handleBlur = (): void => {
+    focusedRef.current = false
+    commit(true)
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === 'Enter') {
+      commit(true)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      clearTimer()
+      dirtyRef.current = false
+      setDraft(valueRef.current)
+      draftRef.current = valueRef.current
+      event.currentTarget.blur()
+    }
+  }
+
+  return { draft, handleFocus, handleChange, handleBlur, handleKeyDown }
+}
 
 interface TextFieldProps {
   value: string
@@ -9,6 +117,7 @@ interface TextFieldProps {
   readOnly?: boolean
   className?: string | undefined
   ariaLabel?: string | undefined
+  normalize?: ((value: string) => string) | undefined
   onChange?: (value: string) => void
 }
 
@@ -19,19 +128,31 @@ export const TextField = ({
   readOnly = false,
   className,
   ariaLabel,
+  normalize,
   onChange,
-}: TextFieldProps): React.JSX.Element => (
-  <input
-    type="text"
-    className={`${styles.field} ${className ?? ''}`}
-    value={value}
-    placeholder={placeholder}
-    disabled={disabled}
-    readOnly={readOnly}
-    aria-label={ariaLabel}
-    onChange={(event) => onChange?.(event.target.value)}
-  />
-)
+}: TextFieldProps): React.JSX.Element => {
+  const { draft, handleFocus, handleChange, handleBlur, handleKeyDown } = useDraftText({
+    value,
+    normalize,
+    onChange,
+  })
+
+  return (
+    <input
+      type="text"
+      className={`${styles.field} ${className ?? ''}`}
+      value={readOnly ? value : draft}
+      placeholder={placeholder}
+      disabled={disabled}
+      readOnly={readOnly}
+      aria-label={ariaLabel}
+      onFocus={readOnly ? undefined : handleFocus}
+      onChange={readOnly ? undefined : (event) => handleChange(event.target.value)}
+      onBlur={readOnly ? undefined : handleBlur}
+      onKeyDown={readOnly ? undefined : handleKeyDown}
+    />
+  )
+}
 
 interface SecretFieldProps {
   value: string
@@ -40,6 +161,7 @@ interface SecretFieldProps {
   readOnly?: boolean
   className?: string | undefined
   ariaLabel?: string | undefined
+  normalize?: ((value: string) => string) | undefined
   onChange?: (value: string) => void
 }
 
@@ -50,9 +172,16 @@ export const SecretField = ({
   readOnly = false,
   className,
   ariaLabel,
+  normalize,
   onChange,
 }: SecretFieldProps): React.JSX.Element => {
   const [visible, setVisible] = useState(false)
+  const { t } = useTranslation()
+  const { draft, handleFocus, handleChange, handleBlur, handleKeyDown } = useDraftText({
+    value,
+    normalize,
+    onChange,
+  })
 
   return (
     <div className={`${styles.secretWrap} ${className ?? ''}`}>
@@ -60,19 +189,22 @@ export const SecretField = ({
         type={visible ? 'text' : 'password'}
         autoComplete="new-password"
         className={`${styles.field} ${styles.secretInput}`}
-        value={value}
+        value={readOnly ? value : draft}
         placeholder={placeholder}
         disabled={disabled}
         readOnly={readOnly}
         aria-label={ariaLabel}
-        onChange={(event) => onChange?.(event.target.value)}
+        onFocus={readOnly ? undefined : handleFocus}
+        onChange={readOnly ? undefined : (event) => handleChange(event.target.value)}
+        onBlur={readOnly ? undefined : handleBlur}
+        onKeyDown={readOnly ? undefined : handleKeyDown}
       />
       <button
         type="button"
         className={styles.eyeButton}
         disabled={disabled}
-        tabIndex={-1}
-        aria-label={visible ? 'Hide' : 'Show'}
+        aria-pressed={visible}
+        aria-label={visible ? t('common.hide') : t('common.show')}
         onClick={() => setVisible((current) => !current)}
       >
         {visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -101,19 +233,73 @@ export const NumberField = ({
   onChange,
 }: NumberFieldProps): React.JSX.Element => {
   const [draft, setDraft] = useState(String(value))
+  const focusedRef = useRef(false)
+  const draftRef = useRef(String(value))
+  const valueRef = useRef(value)
+  const boundsRef = useRef({ min, max })
+  const onChangeRef = useRef(onChange)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  valueRef.current = value
+  boundsRef.current = { min, max }
+  onChangeRef.current = onChange
+
+  const clearTimer = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
-    setDraft(String(value))
+    if (!focusedRef.current) {
+      const next = String(value)
+      setDraft(next)
+      draftRef.current = next
+    }
   }, [value])
 
-  const commit = (raw: string): void => {
-    const parsed = Number(raw)
-    if (raw.trim() === '' || !Number.isFinite(parsed)) {
-      setDraft(String(value))
-      return
+  const commit = useCallback(
+    (raw: string): void => {
+      clearTimer()
+      const trimmed = raw.trim()
+      const parsed = Number(trimmed)
+      if (trimmed === '' || !Number.isFinite(parsed)) {
+        const fallback = String(valueRef.current)
+        setDraft(fallback)
+        draftRef.current = fallback
+        return
+      }
+      const { min: lo, max: hi } = boundsRef.current
+      const clamped = Math.min(hi, Math.max(lo, Math.round(parsed)))
+      const nextText = String(clamped)
+      setDraft(nextText)
+      draftRef.current = nextText
+      if (clamped !== valueRef.current) onChangeRef.current(clamped)
+    },
+    [clearTimer],
+  )
+
+  useEffect(() => {
+    return () => {
+      clearTimer()
+      const trimmed = draftRef.current.trim()
+      const parsed = Number(trimmed)
+      if (trimmed === '' || !Number.isFinite(parsed)) return
+      const { min: lo, max: hi } = boundsRef.current
+      const clamped = Math.min(hi, Math.max(lo, Math.round(parsed)))
+      if (clamped !== valueRef.current) onChangeRef.current(clamped)
     }
-    const clamped = Math.min(max, Math.max(min, Math.round(parsed)))
-    setDraft(String(clamped))
+  }, [clearTimer])
+
+  const stepBy = (delta: number): void => {
+    clearTimer()
+    const parsed = Number(draftRef.current.trim())
+    const base = draftRef.current.trim() !== '' && Number.isFinite(parsed) ? parsed : value
+    const clamped = Math.min(max, Math.max(min, Math.round(base) + delta))
+    const nextText = String(clamped)
+    setDraft(nextText)
+    draftRef.current = nextText
     if (clamped !== value) onChange(clamped)
   }
 
@@ -125,17 +311,45 @@ export const NumberField = ({
       value={draft}
       disabled={disabled}
       aria-label={ariaLabel}
+      onFocus={() => {
+        focusedRef.current = true
+      }}
       onChange={(event) => {
         const next = event.target.value
         setDraft(next)
-        const parsed = Number(next)
-        if (next.trim() !== '' && Number.isFinite(parsed) && parsed >= min && parsed <= max) {
-          onChange(Math.round(parsed))
-        }
+        draftRef.current = next
+        clearTimer()
+        const trimmed = next.trim()
+        if (!/^-?\d+$/.test(trimmed)) return
+        const parsed = Number(trimmed)
+        if (parsed < min || parsed > max) return
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null
+          if (parsed !== valueRef.current) onChangeRef.current(parsed)
+        }, NUMBER_COMMIT_DELAY_MS)
       }}
-      onBlur={() => commit(draft)}
+      onBlur={() => {
+        focusedRef.current = false
+        commit(draftRef.current)
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') commit(draft)
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit(draftRef.current)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          clearTimer()
+          const fallback = String(valueRef.current)
+          setDraft(fallback)
+          draftRef.current = fallback
+          event.currentTarget.blur()
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          stepBy(1)
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          stepBy(-1)
+        }
       }}
     />
   )

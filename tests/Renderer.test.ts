@@ -1,6 +1,13 @@
 import { APP_LOCALES } from '@shared/constants'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { describe, expect, it, vi } from 'vitest'
+import {
+  addBarProvider,
+  maxBarWeightFor,
+  removeBarProvider,
+  reorderBarProviders,
+  updateBarWeight,
+} from '../src/renderer/src/utils/trayLayout'
 import { LOCALE_RESOURCES, resolveInitialLocale, translate } from '../src/renderer/src/i18n'
 import { AppStore } from '../src/renderer/src/state/AppStore'
 import { SettingsPersistenceQueue } from '../src/renderer/src/state/SettingsPersistenceQueue'
@@ -98,5 +105,23 @@ describe('Formatters', () => {
     const date = new Date(2026, 4, 15, 14, 5, 0).toISOString()
     expect(formatDate(date, '24-hour')).toBe('15.05.2026 14:05')
     expect(formatDate(date, '12-hour')).toBe('15.05.2026 02:05 PM')
+  })
+})
+
+describe('Tray icon bar layout helpers', () => {
+  it('borrows weight from the heaviest bar instead of deleting a 1% bar when full', () => {
+    const bars = { Codex: 99, Claude: 1 }
+    const updated = addBarProvider(bars, 'Antigravity', 1)
+    expect(updated).toEqual({ Codex: 50, Claude: 1, Antigravity: 49 })
+    expect(Object.values(updated).reduce((sum, w) => sum + w, 0)).toBe(100)
+  })
+
+  it('computes dynamic max weight, clamps edits, reorders, and removes bars cleanly', () => {
+    const bars = { Codex: 70, Claude: 20 }
+    expect(maxBarWeightFor(bars, 'Claude')).toBe(30)
+    expect(updateBarWeight(bars, 'Claude', 50)).toEqual({ Codex: 70, Claude: 30 })
+    expect(reorderBarProviders(bars, 'Claude', 'Codex')).toEqual({ Claude: 20, Codex: 70 })
+    expect(Object.keys(reorderBarProviders(bars, 'Claude', 'Codex'))).toEqual(['Claude', 'Codex'])
+    expect(removeBarProvider(bars, 'Claude')).toEqual({ Codex: 70 })
   })
 })

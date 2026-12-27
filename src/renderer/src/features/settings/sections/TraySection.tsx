@@ -17,6 +17,16 @@ import { NumberField } from '@renderer/ui/Fields'
 import { SegmentedControl } from '@renderer/ui/SegmentedControl'
 import { Switch } from '@renderer/ui/Switch'
 import styles from '../SettingsPage.module.css'
+import {
+  addBarProvider,
+  maxBarWeightFor,
+  removeBarProvider,
+  reorderBarProviders,
+  updateBarWeight,
+} from '@renderer/utils/trayLayout'
+
+const isInteractiveControl = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('input, textarea, button') !== null
 
 export const TraySection = (): React.JSX.Element => {
   const settings = useAppSelector((state) => state.settings)
@@ -24,6 +34,8 @@ export const TraySection = (): React.JSX.Element => {
   const { t } = useTranslation()
   const [layout, setLayout] = useState<TrayIconLayoutSettings>(settings.visual.iconLayout)
   const [draggingOverIcon, setDraggingOverIcon] = useState(false)
+  const [draggingOverShelf, setDraggingOverShelf] = useState(false)
+  const [dropTargetBar, setDropTargetBar] = useState<string | null>(null)
 
   useEffect(() => setLayout(settings.visual.iconLayout), [settings.visual.iconLayout])
 
@@ -78,58 +90,19 @@ export const TraySection = (): React.JSX.Element => {
   )
   const remainingWeight = Math.max(0, 100 - totalWeight)
 
-  const withWeight = (provider: ProviderDescriptor, weight: number): Record<string, number> => {
-    const bars = { ...layout.bars }
-    if (weight <= 0) {
-      delete bars[provider.name]
-      return bars
-    }
-    const allocatedToOthers = Object.entries(bars).reduce(
-      (total, [name, allocation]) => total + (name === provider.name ? 0 : allocation),
-      0,
-    )
-    bars[provider.name] = Math.max(1, Math.min(100 - allocatedToOthers, weight))
-    return bars
-  }
-
   const addProvider = (providerName: string, insertIndex?: number): void => {
-    if (layout.bars[providerName] !== undefined) return
-    const availableWeight = 100 - totalWeight
-    const bars = { ...layout.bars }
-    if (availableWeight >= 2) {
-      bars[providerName] = Math.min(50, availableWeight)
-    } else {
-      const names = Object.keys(bars)
-      const nearestName =
-        (insertIndex !== undefined ? names[insertIndex] : undefined) ?? names.at(-1)
-      if (!nearestName) return
-      const nearestWeight = bars[nearestName] ?? 0
-      const half = Math.max(1, Math.floor(nearestWeight / 2))
-      bars[nearestName] = nearestWeight - half
-      if (bars[nearestName] <= 0) delete bars[nearestName]
-      bars[providerName] = half
-    }
-    saveLayout({ ...layout, bars })
+    const bars = addBarProvider(layout.bars, providerName, insertIndex)
+    if (bars !== layout.bars) saveLayout({ ...layout, bars })
   }
 
   const removeProvider = (providerName: string): void => {
-    if (layout.bars[providerName] === undefined) return
-    const bars = { ...layout.bars }
-    delete bars[providerName]
-    saveLayout({ ...layout, bars })
+    const bars = removeBarProvider(layout.bars, providerName)
+    if (bars !== layout.bars) saveLayout({ ...layout, bars })
   }
 
   const reorderPlaced = (sourceName: string, targetName: string): void => {
-    if (sourceName === targetName) return
-    const names = Object.keys(layout.bars)
-    const fromIndex = names.indexOf(sourceName)
-    const toIndex = names.indexOf(targetName)
-    if (fromIndex === -1 || toIndex === -1) return
-    names.splice(fromIndex, 1)
-    names.splice(toIndex, 0, sourceName)
-    const bars: Record<string, number> = {}
-    for (const name of names) bars[name] = layout.bars[name] ?? 0
-    saveLayout({ ...layout, bars })
+    const bars = reorderBarProviders(layout.bars, sourceName, targetName)
+    if (bars !== layout.bars) saveLayout({ ...layout, bars })
   }
 
   let offset = 0
@@ -176,6 +149,7 @@ export const TraySection = (): React.JSX.Element => {
               <Switch
                 ariaLabel={t('settings.minimizeToTrayOnClose')}
                 checked={settings.minimizeToTrayOnClose}
+                disabled={!settings.showTrayIcon}
                 onChange={changeMinimizeToTray}
               />
             </div>
@@ -189,6 +163,7 @@ export const TraySection = (): React.JSX.Element => {
               <Switch
                 ariaLabel={t('settings.startMinimized')}
                 checked={settings.startMinimized}
+                disabled={!settings.showTrayIcon}
                 onChange={changeStartMinimized}
               />
             </div>
@@ -247,7 +222,7 @@ export const TraySection = (): React.JSX.Element => {
                   onClick={() => changeTooltipScale(50)}
                 />
               </Tooltip>
-              <Tooltip title={t('settings.resetZoom')}>
+              <Tooltip placement="top-end" title={t('settings.resetZoom')}>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -311,13 +286,21 @@ export const TraySection = (): React.JSX.Element => {
                   <span>{t('icon.availableProviders')}</span>
                 </div>
                 <aside
-                  className={styles.barShelf}
+                  className={`${styles.barShelf} ${draggingOverShelf ? styles.barShelfActive : ''}`}
                   onDragOver={(event) => {
                     event.preventDefault()
                     event.dataTransfer.dropEffect = 'move'
+                    if (!draggingOverShelf) setDraggingOverShelf(true)
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setDraggingOverShelf(false)
+                    }
                   }}
                   onDrop={(event) => {
                     event.preventDefault()
+                    setDraggingOverShelf(false)
+                    setDropTargetBar(null)
                     const token = event.dataTransfer.getData('text/plain')
                     if (token.startsWith('placed:')) removeProvider(token.slice('placed:'.length))
                   }}
@@ -332,6 +315,11 @@ export const TraySection = (): React.JSX.Element => {
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move'
                         event.dataTransfer.setData('text/plain', `shelf:${provider.name}`)
+                      }}
+                      onDragEnd={() => {
+                        setDraggingOverIcon(false)
+                        setDraggingOverShelf(false)
+                        setDropTargetBar(null)
                       }}
                     >
                       <GripVertical className={styles.iconBarGrip} size={14} />
@@ -359,10 +347,15 @@ export const TraySection = (): React.JSX.Element => {
                     event.dataTransfer.dropEffect = 'move'
                     if (!draggingOverIcon) setDraggingOverIcon(true)
                   }}
-                  onDragLeave={() => setDraggingOverIcon(false)}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setDraggingOverIcon(false)
+                    }
+                  }}
                   onDrop={(event) => {
                     event.preventDefault()
                     setDraggingOverIcon(false)
+                    setDropTargetBar(null)
                     const token = event.dataTransfer.getData('text/plain')
                     if (token.startsWith('shelf:')) addProvider(token.slice('shelf:'.length))
                   }}
@@ -370,58 +363,101 @@ export const TraySection = (): React.JSX.Element => {
                   {previewBars.length === 0 ? (
                     <span className={styles.iconAreaEmpty}>{t('icon.dropHint')}</span>
                   ) : (
-                    previewBars.map(({ provider, weight, offset: top }, index) => (
-                      <article
-                        key={provider.name}
-                        draggable
-                        className={styles.iconPreviewBar}
-                        style={{ top: `${top}%`, height: `${weight}%` }}
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = 'move'
-                          event.dataTransfer.setData('text/plain', `placed:${provider.name}`)
-                        }}
-                        onDragOver={(event) => {
-                          event.preventDefault()
-                          event.dataTransfer.dropEffect = 'move'
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          setDraggingOverIcon(false)
-                          const token = event.dataTransfer.getData('text/plain')
-                          if (token.startsWith('placed:')) {
-                            reorderPlaced(token.slice('placed:'.length), provider.name)
-                          } else if (token.startsWith('shelf:')) {
-                            addProvider(token.slice('shelf:'.length), index)
-                          }
-                        }}
-                      >
-                        <span>{provider.name}</span>
-                        <div className={styles.iconPreviewControls}>
-                          <NumberField
-                            className={styles.iconPreviewInput}
-                            ariaLabel={provider.name}
-                            min={1}
-                            max={100}
-                            value={weight}
-                            onChange={(nextWeight) =>
-                              saveLayout({ ...layout, bars: withWeight(provider, nextWeight) })
+                    previewBars.map(({ provider, weight, offset: top }, index) => {
+                      const compact = weight < 11
+                      const anchorBottom = compact && top + weight > 86
+                      const barStyle = anchorBottom
+                        ? { bottom: `${Math.max(0, 100 - (top + weight))}%`, height: `${weight}%` }
+                        : { top: `${top}%`, height: `${weight}%` }
+
+                      return (
+                        <article
+                          key={provider.name}
+                          draggable
+                          className={[
+                            styles.iconPreviewBar,
+                            compact ? styles.iconPreviewBarCompact : '',
+                            dropTargetBar === provider.name ? styles.iconPreviewBarDropTarget : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={barStyle}
+                          onMouseDownCapture={(event) => {
+                            event.currentTarget.draggable = !isInteractiveControl(event.target)
+                          }}
+                          onMouseUpCapture={(event) => {
+                            event.currentTarget.draggable = true
+                          }}
+                          onDragStart={(event) => {
+                            if (isInteractiveControl(event.target)) {
+                              event.preventDefault()
+                              return
                             }
-                          />
-                          <span className={styles.iconPreviewPercent} aria-hidden="true">
-                            %
-                          </span>
-                          <button
-                            type="button"
-                            className={styles.iconRemoveButton}
-                            aria-label={t('icon.removeBar')}
-                            onClick={() => removeProvider(provider.name)}
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      </article>
-                    ))
+                            event.dataTransfer.effectAllowed = 'move'
+                            event.dataTransfer.setData('text/plain', `placed:${provider.name}`)
+                          }}
+                          onDragOver={(event) => {
+                            event.preventDefault()
+                            event.dataTransfer.dropEffect = 'move'
+                            if (dropTargetBar !== provider.name) setDropTargetBar(provider.name)
+                          }}
+                          onDragLeave={(event) => {
+                            if (
+                              dropTargetBar === provider.name &&
+                              !event.currentTarget.contains(event.relatedTarget as Node | null)
+                            ) {
+                              setDropTargetBar(null)
+                            }
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            setDraggingOverIcon(false)
+                            setDropTargetBar(null)
+                            const token = event.dataTransfer.getData('text/plain')
+                            if (token.startsWith('placed:')) {
+                              reorderPlaced(token.slice('placed:'.length), provider.name)
+                            } else if (token.startsWith('shelf:')) {
+                              addProvider(token.slice('shelf:'.length), index)
+                            }
+                          }}
+                          onDragEnd={(event) => {
+                            event.currentTarget.draggable = true
+                            setDraggingOverIcon(false)
+                            setDraggingOverShelf(false)
+                            setDropTargetBar(null)
+                          }}
+                        >
+                          <span>{provider.name}</span>
+                          <div className={styles.iconPreviewControls}>
+                            <NumberField
+                              className={styles.iconPreviewInput}
+                              ariaLabel={provider.name}
+                              min={1}
+                              max={maxBarWeightFor(layout.bars, provider.name)}
+                              value={weight}
+                              onChange={(nextWeight) =>
+                                saveLayout({
+                                  ...layout,
+                                  bars: updateBarWeight(layout.bars, provider.name, nextWeight),
+                                })
+                              }
+                            />
+                            <span className={styles.iconPreviewPercent} aria-hidden="true">
+                              %
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.iconRemoveButton}
+                              aria-label={t('icon.removeBar')}
+                              onClick={() => removeProvider(provider.name)}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })
                   )}
                   {remainingWeight > 0 && (
                     <div

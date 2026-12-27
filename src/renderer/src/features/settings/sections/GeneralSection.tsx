@@ -177,7 +177,7 @@ export const GeneralSection = (): React.JSX.Element => {
                   onClick={() => changePageZoom(PAGE_ZOOM_LIMITS.step)}
                 />
               </Tooltip>
-              <Tooltip title={t('settings.resetZoom')}>
+              <Tooltip placement="top-end" title={t('settings.resetZoom')}>
                 <Button
                   size="sm"
                   variant="ghost"

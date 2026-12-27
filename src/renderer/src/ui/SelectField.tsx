@@ -20,13 +20,16 @@ interface SelectFieldProps<T extends string> {
 interface PopupPosition {
   left: number
   width: number
+  maxHeight: number
   top?: number
   bottom?: number
 }
 
 const POPUP_GAP = 4
 const POPUP_MAX_HEIGHT = 256
+const POPUP_MIN_HEIGHT = 80
 const VIEWPORT_MARGIN = 8
+const TITLEBAR_SAFE_TOP = 42
 
 export const SelectField = <T extends string>({
   value,
@@ -40,41 +43,53 @@ export const SelectField = <T extends string>({
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [position, setPosition] = useState<PopupPosition | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const popupRef = useRef<HTMLUListElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
   const listId = useId()
 
   const selectedIndex = options.findIndex((option) => option.value === value)
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : options[0]
-
-  const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current
-    if (!trigger) return
-    const rect = trigger.getBoundingClientRect()
-    const estimatedHeight = Math.min(POPUP_MAX_HEIGHT, options.length * 32 + 10)
-    const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN
-    const spaceAbove = rect.top - VIEWPORT_MARGIN
-    const placeAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
-
-    if (placeAbove) {
-      setPosition({
-        left: rect.left,
-        width: rect.width,
-        bottom: window.innerHeight - rect.top + POPUP_GAP,
-      })
-      return
-    }
-    setPosition({
-      left: rect.left,
-      width: rect.width,
-      top: rect.bottom + POPUP_GAP,
-    })
-  }, [options.length])
 
   const closeMenu = useCallback((returnFocus = false) => {
     setOpen(false)
     setHighlightedIndex(-1)
     if (returnFocus) triggerRef.current?.focus()
   }, [])
+
+  const updatePosition = useCallback((): boolean => {
+    const trigger = triggerRef.current
+    if (!trigger) return false
+    const rect = trigger.getBoundingClientRect()
+    if (rect.bottom <= TITLEBAR_SAFE_TOP || rect.top >= window.innerHeight) {
+      return false
+    }
+
+    const estimatedHeight = Math.min(POPUP_MAX_HEIGHT, options.length * 32 + 10)
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - VIEWPORT_MARGIN)
+    const spaceAbove = Math.max(0, rect.top - TITLEBAR_SAFE_TOP - VIEWPORT_MARGIN)
+    const placeAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+    const available = placeAbove ? spaceAbove : spaceBelow
+    const maxHeight = Math.max(
+      POPUP_MIN_HEIGHT,
+      Math.min(POPUP_MAX_HEIGHT, Math.floor(available - POPUP_GAP)),
+    )
+
+    if (placeAbove) {
+      setPosition({
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+        bottom: window.innerHeight - rect.top + POPUP_GAP,
+      })
+      return true
+    }
+    setPosition({
+      left: rect.left,
+      width: rect.width,
+      maxHeight,
+      top: rect.bottom + POPUP_GAP,
+    })
+    return true
+  }, [options.length])
 
   const openMenu = useCallback(
     (initialIndex?: number) => {
@@ -95,10 +110,14 @@ export const SelectField = <T extends string>({
     [closeMenu, onChange, options, value],
   )
 
+  useEffect(() => {
+    if (disabled && open) closeMenu(false)
+  }, [closeMenu, disabled, open])
+
   useLayoutEffect(() => {
     if (!open) return
-    updatePosition()
-  }, [open, updatePosition])
+    if (!updatePosition()) closeMenu(false)
+  }, [closeMenu, open, updatePosition])
 
   useEffect(() => {
     if (!open) return
@@ -113,11 +132,11 @@ export const SelectField = <T extends string>({
     const handleScroll = (event: Event): void => {
       const target = event.target as Node | null
       if (target && popupRef.current?.contains(target)) return
-      updatePosition()
+      if (!updatePosition()) closeMenu(false)
     }
 
     const handleResize = (): void => {
-      updatePosition()
+      if (!updatePosition()) closeMenu(false)
     }
 
     document.addEventListener('mousedown', handlePointerDown)
@@ -193,6 +212,22 @@ export const SelectField = <T extends string>({
       } else if (highlightedIndex >= 0) {
         selectIndex(highlightedIndex)
       }
+      return
+    }
+
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const needle = event.key.toLowerCase()
+      const start = open && highlightedIndex >= 0 ? highlightedIndex + 1 : 0
+      for (let step = 0; step < options.length; step += 1) {
+        const candidateIndex = (start + step) % options.length
+        const candidate = options[candidateIndex]
+        if (candidate?.label.toLowerCase().startsWith(needle)) {
+          event.preventDefault()
+          if (!open) openMenu(candidateIndex)
+          else setHighlightedIndex(candidateIndex)
+          return
+        }
+      }
     }
   }
 
@@ -201,11 +236,15 @@ export const SelectField = <T extends string>({
       <button
         ref={triggerRef}
         type="button"
+        role="combobox"
         className={styles.selectTrigger}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={open ? listId : undefined}
+        aria-controls={listId}
+        aria-activedescendant={
+          open && highlightedIndex >= 0 ? `${listId}-option-${highlightedIndex}` : undefined
+        }
         aria-label={ariaLabel}
         data-open={open ? 'true' : undefined}
         onClick={() => (open ? closeMenu(false) : openMenu())}
@@ -217,13 +256,16 @@ export const SelectField = <T extends string>({
       {open &&
         position &&
         createPortal(
-          <ul
+          <div
             ref={popupRef}
             id={listId}
+            role="listbox"
+            aria-label={ariaLabel}
             className={styles.selectPopup}
             style={{
               left: `${position.left}px`,
               width: `${position.width}px`,
+              maxHeight: `${position.maxHeight}px`,
               ...(position.top !== undefined ? { top: `${position.top}px` } : {}),
               ...(position.bottom !== undefined ? { bottom: `${position.bottom}px` } : {}),
             }}
@@ -232,23 +274,24 @@ export const SelectField = <T extends string>({
               const selected = option.value === value
               const highlighted = index === highlightedIndex
               return (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    className={styles.selectOption}
-                    aria-current={selected ? 'true' : undefined}
-                    data-selected={selected ? 'true' : undefined}
-                    data-highlighted={highlighted ? 'true' : undefined}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => selectIndex(index)}
-                  >
-                    <span className={styles.selectOptionLabel}>{option.label}</span>
-                  </button>
-                </li>
+                <button
+                  key={option.value}
+                  type="button"
+                  id={`${listId}-option-${index}`}
+                  role="option"
+                  aria-selected={selected}
+                  className={styles.selectOption}
+                  data-selected={selected ? 'true' : undefined}
+                  data-highlighted={highlighted ? 'true' : undefined}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => selectIndex(index)}
+                >
+                  <span className={styles.selectOptionLabel}>{option.label}</span>
+                </button>
               )
             })}
-          </ul>,
+          </div>,
           document.body,
         )}
     </span>

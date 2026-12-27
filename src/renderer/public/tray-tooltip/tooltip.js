@@ -5,13 +5,14 @@ function el(tag, className, text) {
   return node
 }
 
-function providerIcon(iconKey, title) {
+function providerIcon(iconKey) {
   const key = (iconKey || '').trim().toLowerCase()
   if (!key || !/^[a-z0-9-]+$/.test(key)) return null
   const image = el('img', 'card__provider-icon')
   image.src = `./${key}.svg`
-  image.alt = title || key
+  image.alt = ''
   image.decoding = 'async'
+  image.onerror = () => image.remove()
   return image
 }
 
@@ -79,7 +80,7 @@ function renderCard(card) {
   else if (card.plan) nameGroup.appendChild(el('span', 'card__plan', card.plan))
   titleRow.appendChild(nameGroup)
   if (card.notice) titleRow.appendChild(el('span', 'card__plan card__notice', card.notice))
-  const icon = hasMetrics ? providerIcon(card.icon, card.title) : null
+  const icon = hasMetrics ? providerIcon(card.icon) : null
   if (icon) titleRow.appendChild(icon)
   header.appendChild(titleRow)
   article.appendChild(header)

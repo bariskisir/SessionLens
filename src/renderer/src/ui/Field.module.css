@@ -60,6 +60,7 @@
 
 .selectTrigger[data-open='true'] .chevron {
   color: var(--color-text-2);
+  transform: rotate(180deg);
 }
 
 .selectPopup {
@@ -187,6 +188,11 @@
   &:hover:not(:disabled) {
     color: var(--color-text-1);
     background: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
   }
 
   &:disabled {

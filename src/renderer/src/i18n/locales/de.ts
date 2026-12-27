@@ -5,6 +5,10 @@ const de = {
   },
   common: {
     loading: 'Laden…',
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+    dismiss: 'Schließen',
+    retry: 'Erneut versuchen',
   },
   nav: {
     settings: 'Einstellungen',

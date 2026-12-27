@@ -5,6 +5,10 @@ const es = {
   },
   common: {
     loading: 'Cargando…',
+    show: 'Mostrar',
+    hide: 'Ocultar',
+    dismiss: 'Descartar',
+    retry: 'Reintentar',
   },
   nav: {
     settings: 'Ajustes',

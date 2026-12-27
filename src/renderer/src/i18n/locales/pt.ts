@@ -5,6 +5,10 @@ const pt = {
   },
   common: {
     loading: 'A carregar…',
+    show: 'Mostrar',
+    hide: 'Ocultar',
+    dismiss: 'Dispensar',
+    retry: 'Tentar novamente',
   },
   nav: {
     settings: 'Definições',

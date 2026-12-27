@@ -147,6 +147,11 @@
   &:hover {
     color: var(--color-text-2);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
 }
 
 .sidebarVersion {
@@ -463,6 +468,11 @@
     color: var(--color-text-1);
     background: var(--color-hover);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
 }
 
 .filterGroup {
@@ -543,14 +553,6 @@
   border-color: var(--color-border-strong);
 }
 
-.providerCardDraggable {
-  cursor: grab;
-
-  &:active {
-    cursor: grabbing;
-  }
-}
-
 .providerDragging {
   opacity: 0.45;
 }
@@ -575,6 +577,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.providerCardDraggable .providerLeft {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
 }
 
 .providerGrip {
@@ -728,9 +738,10 @@
 
 .thresholdLegend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   color: var(--color-text-2);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -785,7 +796,9 @@
 }
 
 .barShelf {
-  min-height: 260px;
+  min-height: 268px;
+  max-height: 268px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -793,10 +806,19 @@
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
   background: var(--color-background-soft);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.barShelfActive {
+  border-color: var(--color-primary);
+  background: var(--color-primary-mute);
 }
 
 .barShelfItem {
   min-height: 34px;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -815,6 +837,11 @@
 
   &:hover {
     border-color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
   }
 
   &:active {
@@ -877,6 +904,9 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: grab;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 
   > span {
     min-width: 0;
@@ -884,6 +914,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+
+.iconPreviewBarCompact {
+  &:hover,
+  &:focus-within {
+    min-height: 28px;
+    z-index: 4;
+    background: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface-elevated));
+    box-shadow: var(--shadow-popup);
+  }
+}
+
+.iconPreviewBarDropTarget {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
 }
 
 .iconPreviewControls {
@@ -923,6 +967,11 @@
   &:hover {
     background: var(--color-hover);
     color: var(--color-text-1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
   }
 }
 
@@ -1043,5 +1092,87 @@
 
   .iconComposer {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+
+  .navGroups {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .navGroup {
+    flex-direction: row;
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .navDivider {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    flex: 0 0 1px;
+  }
+
+  .navItem {
+    min-height: 32px;
+    padding: 0 9px;
+    flex: 0 0 auto;
+  }
+
+  .sidebarFooter {
+    display: none;
+  }
+
+  .viewport {
+    padding: 16px 14px 40px;
+  }
+
+  .pageHeader {
+    flex-wrap: wrap;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .compactControl,
+  .wideControl {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .control {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .iconArea {
+    width: min(268px, 100%);
+    height: min(268px, calc(100vw - 64px));
+  }
+
+  .aboutCard {
+    flex-wrap: wrap;
   }
 }

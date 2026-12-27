@@ -5,6 +5,10 @@ const ko = {
   },
   common: {
     loading: '로딩 중…',
+    show: '표시',
+    hide: '숨기기',
+    dismiss: '닫기',
+    retry: '다시 시도',
   },
   nav: {
     settings: '설정',

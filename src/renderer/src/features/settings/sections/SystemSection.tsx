@@ -70,7 +70,7 @@ export const SystemSection = (): React.JSX.Element => {
               ) : (
                 <Button
                   icon={<RefreshCw size={14} />}
-                  loading={update.state === 'checking'}
+                  loading={update.state === 'checking' || update.state === 'downloading'}
                   onClick={() => void desktop.checkForUpdates()}
                 >
                   {t('settings.checkUpdates')}

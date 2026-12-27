@@ -35,6 +35,7 @@ export const NavigationActions = ({
         <Button
           variant="ghost"
           active={settings.alwaysOnTop}
+          aria-pressed={settings.alwaysOnTop}
           aria-label={t('settings.alwaysOnTop')}
           icon={settings.alwaysOnTop ? <Pin size={16} /> : <PinOff size={16} />}
           onClick={() => void onSettingsChange({ alwaysOnTop: !settings.alwaysOnTop })}
@@ -48,7 +49,7 @@ export const NavigationActions = ({
           onClick={() => void onSettingsChange({ theme: NEXT_THEME[settings.theme] })}
         />
       </Tooltip>
-      <Tooltip placement="bottom" title={t('nav.settings')}>
+      <Tooltip placement="bottom-end" title={t('nav.settings')}>
         <Button
           variant="ghost"
           aria-label={t('nav.settings')}

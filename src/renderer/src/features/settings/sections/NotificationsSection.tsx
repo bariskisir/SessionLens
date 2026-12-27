@@ -1,3 +1,4 @@
+import { APP_NAME } from '@shared/appInfo'
 import type { DiscordSettings, TelegramSettings } from '@shared/types'
 import { Send } from 'lucide-react'
 import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
@@ -183,6 +184,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       ariaLabel={t('notifications.telegram.token')}
                       placeholder={t('notifications.telegram.token')}
                       value={settings.notification.telegram.token ?? ''}
+                      normalize={(value) => value.trim()}
                       onChange={(value) =>
                         saveTelegram({ ...settings.notification.telegram, token: value || null })
                       }
@@ -199,6 +201,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       className={styles.compactControl}
                       ariaLabel={t('notifications.telegram.chatId')}
                       value={settings.notification.telegram.chatId}
+                      normalize={(value) => value.trim()}
                       onChange={(chatId) =>
                         saveTelegram({ ...settings.notification.telegram, chatId })
                       }
@@ -237,6 +240,7 @@ export const NotificationsSection = (): React.JSX.Element => {
                       ariaLabel={t('notifications.discord.webhookUrl')}
                       placeholder={t('notifications.discord.webhookUrl')}
                       value={settings.notification.discord.webhookUrl ?? ''}
+                      normalize={(value) => value.trim()}
                       onChange={(value) =>
                         saveDiscord({
                           ...settings.notification.discord,
@@ -255,7 +259,9 @@ export const NotificationsSection = (): React.JSX.Element => {
                     <TextField
                       className={styles.compactControl}
                       ariaLabel={t('notifications.discord.username')}
+                      placeholder={APP_NAME}
                       value={settings.notification.discord.username}
+                      normalize={(value) => value.trim() || APP_NAME}
                       onChange={(username) =>
                         saveDiscord({ ...settings.notification.discord, username })
                       }

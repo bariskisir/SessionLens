@@ -5,6 +5,10 @@ const fr = {
   },
   common: {
     loading: 'Chargement…',
+    show: 'Afficher',
+    hide: 'Masquer',
+    dismiss: 'Ignorer',
+    retry: 'Réessayer',
   },
   nav: {
     settings: 'Paramètres',

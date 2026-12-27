@@ -3,9 +3,17 @@ import styles from './Feedback.module.css'
 
 interface TooltipProps {
   title: string
-  placement?: 'top' | 'bottom' | 'right'
+  placement?: 'top' | 'top-end' | 'bottom' | 'bottom-end' | 'right'
   className?: string | undefined
   children: ReactNode
+}
+
+const PLACEMENT_CLASSES: Record<NonNullable<TooltipProps['placement']>, string> = {
+  top: styles.top ?? '',
+  'top-end': styles.topEnd ?? '',
+  bottom: styles.bottom ?? '',
+  'bottom-end': styles.bottomEnd ?? '',
+  right: styles.right ?? '',
 }
 
 export const Tooltip = ({
@@ -16,7 +24,7 @@ export const Tooltip = ({
 }: TooltipProps): React.JSX.Element => (
   <span className={`${styles.tooltipWrap} ${className ?? ''}`}>
     {children}
-    <span role="tooltip" className={`${styles.bubble} ${styles[placement]}`}>
+    <span role="tooltip" className={`${styles.bubble} ${PLACEMENT_CLASSES[placement]}`}>
       {title}
     </span>
   </span>

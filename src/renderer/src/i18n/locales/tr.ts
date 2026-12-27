@@ -5,6 +5,10 @@ const tr = {
   },
   common: {
     loading: 'Yükleniyor...',
+    show: 'Göster',
+    hide: 'Gizle',
+    dismiss: 'Kapat',
+    retry: 'Yeniden dene',
   },
   nav: {
     settings: 'Ayarlar',

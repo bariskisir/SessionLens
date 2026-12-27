@@ -5,6 +5,10 @@ const ru = {
   },
   common: {
     loading: 'Загрузка…',
+    show: 'Показать',
+    hide: 'Скрыть',
+    dismiss: 'Скрыть',
+    retry: 'Повторить',
   },
   nav: {
     settings: 'Настройки',

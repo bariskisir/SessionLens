@@ -13,7 +13,6 @@ import { Button } from '@renderer/ui/Button'
 import { SettingLabel, Tooltip } from '@renderer/ui/Feedback'
 import { NumberField, SecretField } from '@renderer/ui/Fields'
 import { Switch } from '@renderer/ui/Switch'
-import { useToast } from '@renderer/ui/Toast'
 import styles from '../SettingsPage.module.css'
 
 type ProviderFilter = 'all' | 'enabled' | 'oauth' | 'apiKey'
@@ -25,12 +24,14 @@ const monogramOf = (name: string): string => {
   return (letters.slice(0, 2) || name.slice(0, 2)).toUpperCase()
 }
 
+const isInteractiveControl = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('input, textarea, button, [role="switch"]') !== null
+
 export const ProvidersSection = (): React.JSX.Element => {
   const settings = useAppSelector((state) => state.settings)
   const environmentApiKeys = useAppSelector((state) => state.environmentApiKeys)
   const settingsCommands = useSettingsCommands()
   const desktop = useDesktopCommands()
-  const { showError } = useToast()
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ProviderFilter>('all')
@@ -56,7 +57,6 @@ export const ProvidersSection = (): React.JSX.Element => {
       if (saved) return
       logger.error('Provider order could not be saved.')
       appStore.setSettings({ ...settings, providers: previous })
-      showError(t('errors.generic'))
     })
   }
 
@@ -150,6 +150,12 @@ export const ProvidersSection = (): React.JSX.Element => {
               placeholder={t('providers.searchPlaceholder')}
               aria-label={t('providers.searchPlaceholder')}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && query !== '') {
+                  event.preventDefault()
+                  setQuery('')
+                }
+              }}
             />
             {query !== '' && (
               <button
@@ -222,8 +228,18 @@ export const ProvidersSection = (): React.JSX.Element => {
                   ]
                     .filter(Boolean)
                     .join(' ')}
+                  onMouseDownCapture={(event) => {
+                    event.currentTarget.draggable =
+                      canReorder && !isInteractiveControl(event.target)
+                  }}
+                  onMouseUpCapture={(event) => {
+                    event.currentTarget.draggable = canReorder
+                  }}
                   onDragStart={(event) => {
-                    if (!canReorder) return
+                    if (!canReorder || isInteractiveControl(event.target)) {
+                      event.preventDefault()
+                      return
+                    }
                     setDragIndex(index)
                     event.dataTransfer.effectAllowed = 'move'
                     event.dataTransfer.setData('text/plain', String(index))
@@ -234,6 +250,14 @@ export const ProvidersSection = (): React.JSX.Element => {
                     event.dataTransfer.dropEffect = 'move'
                     if (dropIndex !== index) setDropIndex(index)
                   }}
+                  onDragLeave={(event) => {
+                    if (
+                      dropIndex === index &&
+                      !event.currentTarget.contains(event.relatedTarget as Node | null)
+                    ) {
+                      setDropIndex(null)
+                    }
+                  }}
                   onDrop={(event) => {
                     if (!canReorder) return
                     event.preventDefault()
@@ -242,7 +266,8 @@ export const ProvidersSection = (): React.JSX.Element => {
                     setDropIndex(null)
                     if (Number.isInteger(source)) moveProvider(source, index)
                   }}
-                  onDragEnd={() => {
+                  onDragEnd={(event) => {
+                    event.currentTarget.draggable = canReorder
                     setDragIndex(null)
                     setDropIndex(null)
                   }}
@@ -279,6 +304,7 @@ export const ProvidersSection = (): React.JSX.Element => {
                       {!isOAuth &&
                         (hasEnvKey ? (
                           <Tooltip
+                            placement="top-end"
                             title={`${envKeyName}: ${t('providers.envKeyDescription')}`}
                             className={styles.providerKeyField}
                           >
@@ -295,6 +321,7 @@ export const ProvidersSection = (): React.JSX.Element => {
                               ariaLabel={`${provider.name} ${t('providers.apiKey')}`}
                               placeholder={t('providers.apiKey')}
                               value={provider.apiKey ?? ''}
+                              normalize={(value) => value.trim()}
                               onChange={(value) =>
                                 updateProvider({ ...provider, apiKey: value || null })
                               }

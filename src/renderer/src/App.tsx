@@ -1,4 +1,5 @@
-import { Download } from 'lucide-react'
+import { Download, RotateCcw, X } from 'lucide-react'
+import { useState } from 'react'
 import { useAppBootstrap } from '@renderer/hooks/useAppBootstrap'
 import { useDesktopCommands } from '@renderer/hooks/useDesktopCommands'
 import { useSettingsCommands } from '@renderer/hooks/useSettingsCommands'
@@ -14,34 +15,41 @@ const shouldShowUpdateNotice = (update: { state: string; pageUrl?: string }): bo
   update.state === 'downloaded' || (update.state === 'available' && update.pageUrl !== undefined)
 
 export const App = (): React.JSX.Element => {
-  useAppBootstrap()
+  const { bootstrapFailed, retryBootstrap } = useAppBootstrap()
   const initialized = useAppSelector((state) => state.initialized)
   const update = useAppSelector((state) => state.update)
   const desktop = useDesktopCommands()
   const settings = useSettingsCommands()
   const { t } = useTranslation()
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState<string | null>(null)
 
-  if (!initialized) {
-    return (
-      <div className={styles.loadingScreen}>
-        <img className={styles.loadingLogo} src={logoUrl} alt="" />
-        <span>{t('common.loading')}</span>
-      </div>
-    )
-  }
+  const noticeKey = `${update.state}:${update.version ?? ''}`
+  const showUpdateNotice = shouldShowUpdateNotice(update) && dismissedNoticeKey !== noticeKey
 
   return (
     <div className={styles.shell}>
       <Titlebar onSettingsChange={settings.saveSettings} />
       <div className={styles.body}>
-        <div className={styles.workspace}>
-          <SettingsPage />
-        </div>
+        {initialized ? (
+          <div className={styles.workspace}>
+            <SettingsPage />
+          </div>
+        ) : (
+          <div className={styles.loadingScreen}>
+            <img className={styles.loadingLogo} src={logoUrl} alt="" />
+            <span>{bootstrapFailed ? t('errors.generic') : t('common.loading')}</span>
+            {bootstrapFailed && (
+              <Button size="sm" icon={<RotateCcw size={13} />} onClick={retryBootstrap}>
+                {t('common.retry')}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
-      {shouldShowUpdateNotice(update) && (
-        <div className={styles.updateNotice}>
-          <Download size={15} />
-          <span>
+      {initialized && showUpdateNotice && (
+        <div className={styles.updateNotice} role="status" aria-live="polite">
+          <Download size={15} className={styles.updateNoticeIcon} />
+          <span className={styles.updateNoticeText}>
             {update.state === 'downloaded'
               ? t('settings.readyToInstall', { version: update.version })
               : t('settings.updateAvailable', { version: update.version })}
@@ -59,6 +67,13 @@ export const App = (): React.JSX.Element => {
               ? t('settings.installNow')
               : t('settings.openDownloadPage')}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t('common.dismiss')}
+            icon={<X size={14} />}
+            onClick={() => setDismissedNoticeKey(noticeKey)}
+          />
         </div>
       )}
     </div>

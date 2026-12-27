@@ -5,6 +5,10 @@ const zh = {
   },
   common: {
     loading: '加载中…',
+    show: '显示',
+    hide: '隐藏',
+    dismiss: '关闭',
+    retry: '重试',
   },
   nav: {
     settings: '设置',

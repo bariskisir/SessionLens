@@ -1,4 +1,5 @@
 import { Bell, Info, LayoutPanelTop, Server, Settings2, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { appStore, type SettingsSection } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -32,7 +33,12 @@ export const SettingsPage = (): React.JSX.Element => {
   const providers = useAppSelector((state) => state.settings.providers)
   const update = useAppSelector((state) => state.update)
   const version = useAppSelector((state) => state.version)
+  const viewportRef = useRef<HTMLDivElement>(null)
   const { t } = useTranslation()
+
+  useEffect(() => {
+    if (section && viewportRef.current) viewportRef.current.scrollTop = 0
+  }, [section])
 
   const enabledProviderCount = providers.filter((provider) => provider.enabled).length
   const hasUpdateBadge = update.state === 'available' || update.state === 'downloaded'
@@ -96,7 +102,7 @@ export const SettingsPage = (): React.JSX.Element => {
           <span className={styles.sidebarVersion}>v{version}</span>
         </button>
       </aside>
-      <div className={styles.viewport}>
+      <div ref={viewportRef} className={styles.viewport}>
         <div className={styles.content}>
           <SectionComponent />
         </div>

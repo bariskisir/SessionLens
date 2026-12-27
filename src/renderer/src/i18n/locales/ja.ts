@@ -5,6 +5,10 @@ const ja = {
   },
   common: {
     loading: '読み込み中…',
+    show: '表示',
+    hide: '非表示',
+    dismiss: '閉じる',
+    retry: '再試行',
   },
   nav: {
     settings: '設定',
